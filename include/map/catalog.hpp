@@ -44,7 +44,7 @@ struct WeaponDef
 {
 	int slot;			// 1-9, tecla para trocar
 	std::string name;
-	int textureId;		// folha 512x64 com 8 quadros: parada, tiro, recuo, recarga 1-5
+	int textureId;		// folha de quadros quadrados: parada, tiro, recuo e N de recarga (N = largura/altura - 3)
 	int damageMin;
 	int damageMax;
 	float fireRate;		// tiros por segundo

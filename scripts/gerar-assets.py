@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Gera as texturas e sprites do jogo em pixel art (quadros de 64x64).
+"""Gera as texturas e sprites do jogo em pixel art (quadros de 64x64; armas em 128x128).
 
 Fase 2: portas, saída e itens. Fase 3: folhas de inimigos (512x64, 8 quadros),
-armas em primeira pessoa (512x64, 8 quadros), item da metralhadora e o modelo
-de folha para quem for desenhar um inimigo novo.
+armas em primeira pessoa (1536x128, 12 quadros: parada, tiro, recuo e 9 de recarga),
+item da metralhadora e o modelo de folha para quem for desenhar um inimigo novo.
 
 Python puro (zlib + struct), sem dependências. Rode da raiz do projeto:
 
@@ -530,11 +530,10 @@ def make_enemy_template():
 # As armas são desenhadas em 3/4 para a mão direita (o jogo espelha para a esquerda), num espaço de projeto
 # de 128x128 que é amostrado na resolução do quadro. Por convenção, a ponta do cano da pose parada fica no
 # ponto WEAPON_MUZZLE do quadro (o jogo alinha a arma por ele).
-WEAPON_FRAME = 64
+# Quadros de 128x128; a folha tem 3 + 9 quadros (1536x128). O jogo conta os quadros pela largura da imagem.
+WEAPON_FRAME = 128
 WEAPON_DESIGN = 128.0
 WEAPON_MUZZLE = (48.0, 24.0)
-# Quadros de recarga usados das 9 poses de cada arma.
-WEAPON_RELOAD_POSES = [0, 2, 4, 7, 8]
 
 SKIN = (214, 168, 128)
 SKIN_DARK = (176, 132, 98)
@@ -685,13 +684,21 @@ def draw_pistol(sketch, pose):
     gun.poly([(-13, 0), (-10, 0), (-5, -62), (-6, -62)], (168, 172, 182), 0, slide)
     for y in (-5, -9, -13):
         gun.poly([(4, y), (12, y), (12, y - 1.6), (4, y - 1.6)], (44, 46, 52), 0, slide)
+    # janela de ejeção e brilho na quina do ferrolho
+    gun.poly([(4, -24), (9, -24), (8, -36), (3.5, -36)], (34, 35, 40), 0, slide)
+    gun.poly([(4.5, -25), (8, -25), (7.4, -27), (4.3, -27)], (176, 140, 60), 0, slide)
+    gun.poly([(2.4, 0), (3.6, 0), (1.5, -62), (0.8, -62)], (150, 154, 166), 0, slide)
     gun.poly([(-11, -1), (-7, -1), (-7, -7), (-11, -7)], (30, 30, 34), 0, slide)
     gun.poly([(-3, -1), (1, -1), (1, -7), (-3, -7)], (30, 30, 34), 0, slide)
     gun.poly([(-4, -57), (0, -57), (0, -66), (-4, -66)], (30, 30, 34), 0, slide)
     # polegar pelo lado esquerdo e indicador esticado na lateral
     gun.poly([(-17, 6), (-11, 6), (-10, -18), (-15, -16)], SKIN)
     gun.poly([(-17, 6), (-15, 6), (-14, -16), (-15, -16)], SKIN_DARK)
+    gun.poly([(-14, -12), (-11, -12), (-10.5, -17), (-14.5, -15.5)], (232, 196, 170))
     gun.poly([(11, 6), (16, 6), (13, -20), (9, -20)], SKIN2)
+    for y in (12, 22, 32):	# dobras dos dedos
+        gun.poly([(7 + y * 0.35, y), (12 + y * 0.35, y - 1), (12.5 + y * 0.35, y + 0.6), (7.5 + y * 0.35, y + 1.6)],
+                 SKIN_DARK)
     held = pose.get("held")
     if held is not None:
         pistol_mag(gun, held)
@@ -769,6 +776,10 @@ def draw_smg(sketch, pose):
     gun.poly([(10, -30), (12, -30), (11, -12), (9, -12)], (18, 18, 22))
     gun.poly([(10, -24 + cock), (19, -24 + cock), (19, -19 + cock), (10, -19 + cock)], (150, 154, 164))
     gun.poly([(-16, 6), (-11, 6), (-10, -14), (-15, -12)], SKIN)
+    gun.poly([(-14, -9), (-11, -9), (-10.4, -14), (-14.6, -12.5)], (232, 196, 170))
+    for y in (12, 22, 32):	# dobras dos dedos
+        gun.poly([(5 + y * 0.3, y), (10 + y * 0.3, y - 1), (10.5 + y * 0.3, y + 0.6), (5.5 + y * 0.3, y + 1.6)],
+                 SKIN_DARK)
     held = pose.get("held")
     if held is not None:
         smg_mag(gun, held)
@@ -801,7 +812,7 @@ SMG_POSES = {
 
 
 def weapon_sheet(draw, poses, name):
-    order = [poses["parada"], poses["tiro"], poses["recuo"]] + [poses["recarga"][i] for i in WEAPON_RELOAD_POSES]
+    order = [poses["parada"], poses["tiro"], poses["recuo"]] + poses["recarga"]
     size = WEAPON_FRAME
     img = Image(width=size * len(order), height=size)
     for f, pose in enumerate(order):

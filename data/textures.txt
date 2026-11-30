@@ -10,7 +10,7 @@
 7 images/municao.png
 8 images/vida.png
 9 images/chave.png
-// Fase 3: folhas de inimigos e de armas em 1ª pessoa (512x64, 8 quadros cada)
+// Fase 3: folhas de inimigos (512x64, 8 quadros) e de armas em 1ª pessoa (quadros quadrados; as do jogo têm 12 de 128x128)
 10 images/inimigo_soldado.png
 11 images/inimigo_robo.png
 12 images/inimigo_criatura.png

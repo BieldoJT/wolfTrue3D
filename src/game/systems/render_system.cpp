@@ -14,15 +14,15 @@
 
 namespace
 {
-	// Quadros da folha de arma (512x64): parada, tiro, recuo, recarga 1-5.
+	// Quadros da folha de arma (quadrados, lado a lado): parada, tiro, recuo e os de recarga, quantos
+	// couberem na imagem (largura / altura - 3).
 	enum WeaponFrame
 	{
 		WeaponIdle,
 		WeaponFire,
 		WeaponRecoil,
 		WeaponReloadFirst,
-		WeaponReloadFrames = 5,
-		WeaponFrameCount = 8
+		WeaponMinFrames = 4
 	};
 
 	const float VIEWMODEL_SIZE = 0.7f;		// lado do quadro da arma, em fração da altura da tela
@@ -146,6 +146,18 @@ void RenderSystem::drawViewModel(Scene& scene, Window& window, Shader& shader, T
 	Texture* texture = textures.find(def->second.textureId);
 	if (!texture)
 		return;
+	// O número de quadros sai da própria imagem; folha fora do formato vira quadro único (avisa uma vez).
+	int frameCount = texture->height() > 0 ? texture->width() / texture->height() : 0;
+	bool validSheet = frameCount >= WeaponMinFrames && texture->width() % texture->height() == 0;
+	if (!validSheet)
+	{
+		if (this->warnedSheets.insert(def->second.textureId).second)
+			std::cerr << "aviso: folha da arma '" << def->second.name << "' (textura " << def->second.textureId
+				<< ") deveria ter quadros quadrados lado a lado, pelo menos " << WeaponMinFrames
+				<< "; usando a imagem inteira" << std::endl;
+		frameCount = 1;
+	}
+	int reloadFrames = frameCount - WeaponReloadFirst;
 
 	float w = static_cast<float>(window.width());
 	float h = static_cast<float>(window.height());
@@ -175,9 +187,9 @@ void RenderSystem::drawViewModel(Scene& scene, Window& window, Shader& shader, T
 		// Recarga: quadros próprios de cada arma, divididos pelo tempo de recarga. O movimento (inclinar,
 		// erguer a arma para o pente aparecer) já está no desenho.
 		float t = 1.0f - inventory->reloadTimer / inventory->reloadTotal;
-		int step = static_cast<int>(t * WeaponReloadFrames);
-		if (step > WeaponReloadFrames - 1)
-			step = WeaponReloadFrames - 1;
+		int step = static_cast<int>(t * reloadFrames);
+		if (step > reloadFrames - 1)
+			step = reloadFrames - 1;
 		frame = WeaponReloadFirst + step;
 	}
 	else if (inventory->flashTimer > 0.06f)
@@ -200,7 +212,9 @@ void RenderSystem::drawViewModel(Scene& scene, Window& window, Shader& shader, T
 	glm::mat4 model = glm::translate(glm::mat4(1.0f), glm::vec3(x, y, 0.0f));
 	model = glm::scale(model, glm::vec3(scaleX, size, 1.0f));
 	shader.setMat4("model", model);
-	setFrame(shader, frame, WeaponFrameCount);
+	if (!validSheet)
+		frame = 0;
+	setFrame(shader, frame, frameCount);
 	shader.setBool("clampToRect", true);
 	texture->bind();
 	scene.quadMesh().draw();

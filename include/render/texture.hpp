@@ -10,6 +10,8 @@ class Texture
 {
 	private:
 		unsigned int id;
+		int pixelWidth;
+		int pixelHeight;
 
 	public:
 		Texture();
@@ -17,6 +19,8 @@ class Texture
 
 		bool loadFromFile(const std::string& path);
 		void bind() const;
+		int width() const;		// em pixels (0 antes de carregar)
+		int height() const;
 };
 
 class TextureCatalog
