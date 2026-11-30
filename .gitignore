@@ -8,3 +8,7 @@ third_party/SDL2-win/
 mapcheck
 tests/ballistics_test
 settings.txt
+wolf-editor
+wolf-editor.exe
+tests/editor_test
+.editor-teste.txt

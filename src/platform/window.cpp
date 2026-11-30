@@ -22,7 +22,7 @@ namespace
 	}
 }
 
-Window::Window(Resolution size, DisplayMode mode)
+Window::Window(Resolution size, DisplayMode mode, const char* title)
 	: window(0),
 	  glContext(0),
 	  sdlReady(false),
@@ -53,7 +53,7 @@ Window::Window(Resolution size, DisplayMode mode)
 		size.width = std::min(size.width, desktop.w);
 		size.height = std::min(size.height, desktop.h);
 	}
-	this->window = SDL_CreateWindow("wolfTrue3D",
+	this->window = SDL_CreateWindow(title,
 		SDL_WINDOWPOS_CENTERED,
 		SDL_WINDOWPOS_CENTERED,
 		size.width,

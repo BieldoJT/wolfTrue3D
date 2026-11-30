@@ -2,6 +2,7 @@
 
 #include <glad/glad.h>
 #include <cstring>
+#include <string>
 
 namespace
 {
@@ -57,6 +58,18 @@ namespace
 		{'<', {"...#.", "..#..", ".#...", "#....", ".#...", "..#..", "...#."}},
 		{'>', {".#...", "..#..", "...#.", "....#", "...#.", "..#..", ".#..."}},
 		{'%', {"##..#", "##..#", "...#.", "..#..", ".#...", "#..##", "#..##"}},
+		{'_', {".....", ".....", ".....", ".....", ".....", ".....", "#####"}},
+		{',', {".....", ".....", ".....", ".....", ".##..", "..#..", ".#..."}},
+		{'(', {"..#..", ".#...", "#....", "#....", "#....", ".#...", "..#.."}},
+		{')', {"..#..", "...#.", "....#", "....#", "....#", "...#.", "..#.."}},
+		{'=', {".....", ".....", "#####", ".....", "#####", ".....", "....."}},
+		{'\'', {"..#..", "..#..", ".#...", ".....", ".....", ".....", "....."}},
+		{'"', {".#.#.", ".#.#.", ".....", ".....", ".....", ".....", "....."}},
+		{'*', {".....", "#.#.#", ".###.", "#####", ".###.", "#.#.#", "....."}},
+		{'?', {".###.", "#...#", "....#", "...#.", "..#..", ".....", "..#.."}},
+		{'#', {".#.#.", ".#.#.", "#####", ".#.#.", "#####", ".#.#.", ".#.#."}},
+		{'[', {".###.", ".#...", ".#...", ".#...", ".#...", ".#...", ".###."}},
+		{']', {".###.", "...#.", "...#.", "...#.", "...#.", "...#.", ".###."}},
 	};
 
 	const Glyph* findGlyph(char c)
@@ -100,4 +113,38 @@ int PixelText::textWidth(const char* str, int scale)
 void PixelText::centered(const char* str, int y, int scale, float r, float g, float b, int winW, int winH)
 {
 	text(str, (winW - textWidth(str, scale)) / 2, y, scale, r, g, b, winH);
+}
+
+std::string PixelText::fold(const std::string& text)
+{
+	std::string out;
+	for (std::size_t i = 0; i < text.size(); ++i)
+	{
+		unsigned char c = static_cast<unsigned char>(text[i]);
+		if (c < 0x80)
+		{
+			out += (c >= 'a' && c <= 'z') ? static_cast<char>(c - 'a' + 'A') : static_cast<char>(c);
+			continue;
+		}
+		// UTF-8 de 2 bytes com acento do português (Latin-1 suplementar: C3 xx).
+		if (c == 0xC3 && i + 1 < text.size())
+		{
+			unsigned char d = static_cast<unsigned char>(text[i + 1]) & 0x1F;	// tira a caixa (minúscula = +0x20)
+			++i;
+			if (d <= 0x05) out += 'A';				// À Á Â Ã Ä Å
+			else if (d == 0x07) out += 'C';			// Ç
+			else if (d >= 0x08 && d <= 0x0B) out += 'E';	// È É Ê Ë
+			else if (d >= 0x0C && d <= 0x0F) out += 'I';	// Ì Í Î Ï
+			else if (d == 0x11) out += 'N';			// Ñ
+			else if (d >= 0x12 && d <= 0x16) out += 'O';	// Ò Ó Ô Õ Ö
+			else if (d >= 0x19 && d <= 0x1C) out += 'U';	// Ù Ú Û Ü
+			else out += '?';
+			continue;
+		}
+		// Outro caractere multibyte: pula os bytes de continuação e mostra '?'.
+		while (i + 1 < text.size() && (static_cast<unsigned char>(text[i + 1]) & 0xC0) == 0x80)
+			++i;
+		out += '?';
+	}
+	return out;
 }

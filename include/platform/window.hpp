@@ -36,7 +36,7 @@ class Window
 		DisplayMode mode;
 
 	public:
-		Window(Resolution size, DisplayMode mode);
+		Window(Resolution size, DisplayMode mode, const char* title = "wolfTrue3D");
 		~Window();
 
 		void swap();
