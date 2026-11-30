@@ -34,25 +34,60 @@ K chave 9 key 1
 
 - **símbolo**: letra maiúscula usada na grade do mapa (exceto `P`, `D`, `L`, `X`, reservadas).
 - **textura**: id do sprite em `data/textures.txt`. Sprites são PNG com fundo transparente (pixels com alfa < 50% não desenham) e aparecem como billboard, sempre de frente para a câmera, apoiados no chão.
-- **efeito**: `ammo` (munição, máx. 99), `health` (vida, máx. 100) ou `key` (abre as portas `L` do mapa). Com vida ou munição cheias o item fica no chão.
+- **efeito**: `ammo` (munição de reserva, máx. 99), `health` (vida, máx. 100), `key` (abre as portas `L` do mapa) ou `weapon` (a quantidade é o **slot** da arma em `weapons.txt`; se o jogador já tem a arma, vira um pente de munição). Com vida ou munição cheias o item fica no chão.
 - Item novo = sprite + linha no `textures.txt` + linha aqui, sem recompilar. Efeitos novos exigem código.
 
-## Assets da Fase 2
+## Catálogo de armas (existente)
 
-Portas, interruptor de saída e sprites de itens (ids 4–9) são pixel art 64×64 **gerada por código**: `python3 scripts/gerar-assets.py` (Python puro, sem dependências) recria os PNGs em `images/`. Para trocar o visual, edite o script ou substitua os PNGs mantendo os ids.
+`data/weapons.txt`: `slot nome textura dano_min dano_max cadência pente recarga alcance modo`.
 
-## Catálogos a criar (conforme as fases)
+```
+1 pistola 13 8 14 3 8 1.2 20 semi
+2 metralhadora 14 6 12 9 30 1.8 20 auto
+```
 
-| Arquivo | Conteúdo | Fase |
-|---|---|---|
-| `data/enemies.txt` | tipo, sprite, vida, velocidade, dano | Combate |
-| `data/weapons.txt` | nome, sprite, dano, cadência, munição | Combate |
+- **slot**: 1–9, a tecla que seleciona a arma. O jogo começa com a arma do menor slot.
+- **textura**: folha **256×64 com 4 quadros** — parada, tiro (clarão), recuo, recarga — desenhada na parte de baixo do quadro (a mão sai da borda inferior).
+- **cadência** em tiros/s, **recarga** em segundos, **alcance** em células; **modo** `semi` (um tiro por clique) ou `auto`.
+- A munição de reserva é uma só para todas as armas.
 
-Formato sugerido: mesma ideia do atual, linhas de texto simples **[ABERTO — definir campos na fase correspondente]**.
+## Catálogo de inimigos (existente)
+
+`data/enemies.txt`: `símbolo nome textura vida velocidade dano_min dano_max cadência alcance visão precisão drop`.
+
+```
+G soldado 10 30 1.6 4 9 0.8 8 10 0.6 A
+R robo 11 60 1.0 6 12 1.2 9 12 0.5 A
+C criatura 12 45 2.2 5 11 0.9 2 8 0.8 -
+```
+
+- **símbolo**: letra da grade (não pode repetir uma letra de `items.txt`).
+- **velocidade** em células/s (perseguindo; patrulha anda a 40%); **cadência** em ataques/s; **alcance** do ataque e **visão** em células; **precisão** de 0 a 1 (chance de acertar de perto, cai até a metade no limite do alcance).
+- **drop**: letra do item que deixa ao morrer, ou `-`.
+- **textura**: folha **512×64 com 8 quadros de 64×64**, nesta ordem:
+
+| 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 |
+|---|---|---|---|---|---|---|---|
+| parado | andar 1 | andar 2 | andar 3 | mirar | atirar | dor | morto |
+
+O sprite ocupa a altura toda de uma célula (pés na linha de baixo do quadro). Andar alterna 1→2→3→2.
+
+### Como criar um inimigo novo
+
+1. Copie `images/modelo_inimigo.png` (folha-guia com as 8 molduras rotuladas, a linha do chão e o centro) e desenhe os 8 quadros por cima, com fundo transparente. Salve como `images/inimigo_<nome>.png` e apague as guias.
+2. Registre a imagem em `data/textures.txt` com um id novo (ex.: `16 images/inimigo_lobisomem.png`).
+3. Acrescente uma linha em `data/enemies.txt` com uma letra livre (ex.: `W lobisomem 16 80 2.5 8 15 1.0 1.5 9 0.7 H`).
+4. Use a letra na grade de um mapa e confira com `./mapcheck --catalog data/textures.txt --items data/items.txt --enemies data/enemies.txt --weapons data/weapons.txt maps/seu_mapa.txt`.
+
+Nada precisa ser recompilado. Comportamentos novos (voar, explodir, invocar) exigem código.
+
+## Assets gerados por script
+
+Portas, interruptor de saída, sprites de itens, folhas dos três inimigos, armas em primeira pessoa e o `modelo_inimigo.png` são pixel art **gerada por código**: `python3 scripts/gerar-assets.py` (Python puro, sem dependências) recria os PNGs em `images/`. Para trocar o visual, edite o script ou substitua os PNGs mantendo os ids. Os desenhos são originais do projeto.
 
 ## Regras
 
-- Texturas quadradas e potência de 2 (64×64 ou 128×128) para estilo e desempenho.
+- Texturas de parede quadradas e potência de 2 (64×64 ou 128×128) para estilo e desempenho; folhas de sprite em tiras de quadros de 64×64 (256×64, 512×64).
 - Nomes de arquivo sem espaços em assets novos (o atual `CRVascodaGama png.png` é legado).
 - Respeitar licença: só adicionar assets próprios ou com licença livre; anotar a origem em `images/CREDITS.md`.
 

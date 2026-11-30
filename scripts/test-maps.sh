@@ -6,13 +6,15 @@ cd "$(dirname "$0")/.."
 
 CATALOG=data/textures.txt
 ITEMS=data/items.txt
+ENEMIES=data/enemies.txt
+WEAPONS=data/weapons.txt
 falhas=0
 total=0
 
 for mapa in tests/maps/*.txt; do
 	total=$((total + 1))
 	esperado=$(head -n 1 "$mapa" | sed -n 's#^// espera: *\([a-z]*\).*#\1#p')
-	saida=$(./mapcheck --catalog "$CATALOG" --items "$ITEMS" "$mapa")
+	saida=$(./mapcheck --catalog "$CATALOG" --items "$ITEMS" --enemies "$ENEMIES" --weapons "$WEAPONS" "$mapa")
 	if grep -q ': erro:' <<<"$saida"; then
 		obtido=erro
 	elif grep -q ': aviso:' <<<"$saida"; then
@@ -31,11 +33,24 @@ done
 
 for mapa in maps/*.txt; do
 	total=$((total + 1))
-	if ./mapcheck --catalog "$CATALOG" --items "$ITEMS" "$mapa" >/dev/null; then
+	if ./mapcheck --catalog "$CATALOG" --items "$ITEMS" --enemies "$ENEMIES" --weapons "$WEAPONS" "$mapa" >/dev/null; then
 		echo "ok    $mapa (carrega)"
 	else
 		echo "FALHA $mapa não carrega:"
-		./mapcheck --catalog "$CATALOG" --items "$ITEMS" "$mapa" | sed 's/^/      /'
+		./mapcheck --catalog "$CATALOG" --items "$ITEMS" --enemies "$ENEMIES" --weapons "$WEAPONS" "$mapa" | sed 's/^/      /'
+		falhas=$((falhas + 1))
+	fi
+done
+
+# Catálogos com erro: o mapcheck deve recusar (código 1 e linha de erro).
+for caso in "--enemies tests/data/inimigos_conflito.txt" "--weapons tests/data/armas_invalidas.txt"; do
+	total=$((total + 1))
+	saida=$(./mapcheck --catalog "$CATALOG" --items "$ITEMS" $caso tests/maps/ok.txt)
+	if [ $? -eq 1 ] && grep -q ': erro:' <<<"$saida"; then
+		echo "ok    catálogo $caso (erro)"
+	else
+		echo "FALHA catálogo $caso: esperado erro"
+		echo "$saida" | sed 's/^/      /'
 		falhas=$((falhas + 1))
 	fi
 done

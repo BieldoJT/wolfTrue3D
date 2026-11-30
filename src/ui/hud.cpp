@@ -1,6 +1,8 @@
 #include "ui/hud.hpp"
 #include "ui/pixel_text.hpp"
 #include "game/components/player_stats.hpp"
+#include "game/components/health.hpp"
+#include "game/components/weapon_inventory.hpp"
 #include "game/game_events.hpp"
 #include "platform/window.hpp"
 
@@ -27,13 +29,25 @@ namespace
 	}
 }
 
-void Hud::draw(Window& window, const PlayerStats& stats, const GameEvents& events)
+void Hud::draw(Window& window, const Health& health, const PlayerStats& stats, const WeaponInventory& weapons,
+	const std::string& weaponName, const GameEvents& events)
 {
 	int w = window.width();
 	int h = window.height();
 	int s = scaleFor(h);
 
 	glEnable(GL_SCISSOR_TEST);
+
+	// borda vermelha ao levar dano
+	if (health.hurtTimer > 0.0f)
+	{
+		int b = 4 * s;
+		float red = 0.55f + 0.45f * (health.hurtTimer / 0.4f);
+		PixelText::rect(0, 0, w, b, red, 0.0f, 0.0f, h);
+		PixelText::rect(0, h - b, w, b, red, 0.0f, 0.0f, h);
+		PixelText::rect(0, 0, b, h, red, 0.0f, 0.0f, h);
+		PixelText::rect(w - b, 0, b, h, red, 0.0f, 0.0f, h);
+	}
 
 	// mira
 	PixelText::rect(w / 2 - s / 2, h / 2 - 3 * s, s, 6 * s, 1.0f, 1.0f, 1.0f, h);
@@ -47,12 +61,18 @@ void Hud::draw(Window& window, const PlayerStats& stats, const GameEvents& event
 	int textY = barY + 4 * s;
 
 	char buf[32];
-	std::snprintf(buf, sizeof(buf), "VIDA %d", stats.health);
-	bool lowHealth = stats.health <= 25;
+	std::snprintf(buf, sizeof(buf), "VIDA %d", health.hp);
+	bool lowHealth = health.hp <= 25;
 	PixelText::text(buf, 4 * s, textY, s, 1.0f, lowHealth ? 0.3f : 1.0f, lowHealth ? 0.3f : 1.0f, h);
 
-	std::snprintf(buf, sizeof(buf), "MUNICAO %d", stats.ammo);
-	PixelText::centered(buf, textY, s, 1.0f, 1.0f, 1.0f, w, h);
+	if (weaponName.empty())
+		std::snprintf(buf, sizeof(buf), "MUNICAO %d", stats.ammo);
+	else
+		std::snprintf(buf, sizeof(buf), "%s %d/%d", weaponName.c_str(), weapons.clip[weapons.current], stats.ammo);
+	bool empty = !weaponName.empty() && weapons.clip[weapons.current] == 0;
+	PixelText::centered(buf, textY, s, 1.0f, empty ? 0.3f : 1.0f, empty ? 0.3f : 1.0f, w, h);
+	if (weapons.reloadTimer > 0.0f)
+		PixelText::centered("RECARREGANDO", h / 2 + 10 * s, s, 1.0f, 0.85f, 0.3f, w, h);
 
 	if (stats.hasKey)
 	{
@@ -83,5 +103,18 @@ void Hud::drawGameOver(Window& window)
 	PixelText::centered("FIM DE JOGO", h / 2 - 20 * s, s * 3, 0.95f, 0.75f, 0.2f, w, h);
 	PixelText::centered("VOCE CHEGOU A SAIDA!", h / 2 + 6 * s, s, 1.0f, 1.0f, 1.0f, w, h);
 	PixelText::centered("ENTER RECOMECA    ESC SAI", h / 2 + 20 * s, s, 0.7f, 0.7f, 0.75f, w, h);
+	glDisable(GL_SCISSOR_TEST);
+}
+
+void Hud::drawDeath(Window& window)
+{
+	int w = window.width();
+	int h = window.height();
+	int s = scaleFor(h);
+
+	glEnable(GL_SCISSOR_TEST);
+	PixelText::rect(0, 0, w, h, 0.25f, 0.02f, 0.02f, h);
+	PixelText::centered("VOCE MORREU", h / 2 - 20 * s, s * 3, 1.0f, 0.35f, 0.3f, w, h);
+	PixelText::centered("ENTER TENTA DE NOVO    ESC SAI", h / 2 + 8 * s, s, 0.9f, 0.85f, 0.85f, w, h);
 	glDisable(GL_SCISSOR_TEST);
 }

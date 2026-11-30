@@ -8,9 +8,11 @@ uniform mat4 transform;
 uniform mat4 model;
 uniform mat4 view;
 uniform mat4 projection;
+// Recorte da textura: xy = deslocamento, zw = escala (folhas de sprites; 0,0,1,1 = imagem inteira)
+uniform vec4 uvRect;
 
 void main()
 {
 	gl_Position = projection * view * model * vec4(aPos, 1.0);
-	TexCoord = vec2(aTexCoord.x, aTexCoord.y);
+	TexCoord = uvRect.xy + aTexCoord * uvRect.zw;
 }

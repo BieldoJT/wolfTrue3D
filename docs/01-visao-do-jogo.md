@@ -39,4 +39,4 @@ Abre o editor → desenha paredes na grade → escolhe texturas do catálogo →
 
 ## Estado atual (resumo)
 
-Já existe: janela SDL2, render OpenGL de cubos, câmera com mouse look, colisão contra paredes da grade, mapa carregado por argumento (`./wolf <mapa>`, padrão `maps/level1.txt`) e catálogo de texturas. Veja o [roadmap](06-roadmap.md) para o resto.
+Já existe: mapas em grade com várias texturas, chão e teto, portas (comuns e trancadas), itens, saída e troca de fase, HUD, combate (pistola e metralhadora hitscan, inimigos com IA e três tipos no catálogo), menu de opções e o validador `mapcheck`. Veja o [roadmap](06-roadmap.md) para o resto.

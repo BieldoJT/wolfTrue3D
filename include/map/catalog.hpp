@@ -21,7 +21,8 @@ struct ItemDef
 	{
 		Ammo,
 		Health,
-		Key
+		Key,
+		Weapon		// amount = slot da arma em data/weapons.txt
 	};
 
 	char symbol;		// letra maiúscula usada na grade
@@ -35,5 +36,51 @@ struct ItemDef
 
 // Lê data/items.txt. Retorna false se houver erro.
 bool readItemCatalog(const std::string& path, std::map<char, ItemDef>& out, std::vector<MapMessage>& messages);
+
+// Arma de data/weapons.txt:
+// "slot nome textura dano_min dano_max cadência pente recarga alcance modo".
+struct WeaponDef
+{
+	int slot;			// 1-9, tecla para trocar
+	std::string name;
+	int textureId;		// folha 256x64 com 4 quadros: parada, tiro, recuo, recarga
+	int damageMin;
+	int damageMax;
+	float fireRate;		// tiros por segundo
+	int magazine;		// balas por pente
+	float reloadTime;	// segundos
+	float range;		// células
+	bool automatic;		// "auto": segurar o botão atira sem parar; "semi": um tiro por clique
+
+	WeaponDef();
+};
+
+bool readWeaponCatalog(const std::string& path, std::map<int, WeaponDef>& out, std::vector<MapMessage>& messages);
+
+// Inimigo de data/enemies.txt:
+// "símbolo nome textura vida velocidade dano_min dano_max cadência alcance visão precisão drop".
+struct EnemyDef
+{
+	char symbol;		// letra maiúscula usada na grade
+	std::string name;
+	int textureId;		// folha 512x64 com 8 quadros (ver docs/05-assets.md)
+	int health;
+	float speed;		// células por segundo ao perseguir
+	int damageMin;
+	int damageMax;
+	float fireRate;		// ataques por segundo
+	float range;		// alcance do ataque, em células
+	float sight;		// distância de visão, em células
+	float accuracy;		// 0-1: chance de acertar à queima-roupa
+	char drop;			// item deixado ao morrer ('\0' = nenhum)
+
+	EnemyDef();
+};
+
+bool readEnemyCatalog(const std::string& path, std::map<char, EnemyDef>& out, std::vector<MapMessage>& messages);
+
+// Um símbolo não pode ser item e inimigo ao mesmo tempo (erro). Retorna false se houver conflito.
+bool checkCatalogSymbols(const std::map<char, ItemDef>& items, const std::map<char, EnemyDef>& enemies,
+	std::vector<MapMessage>& messages);
 
 #endif

@@ -5,6 +5,8 @@
 
 #include <SDL.h>
 #include <glad/glad.h>
+#include <cstdlib>
+#include <ctime>
 #include <iostream>
 #include <set>
 #include <stdexcept>
@@ -14,8 +16,18 @@ namespace
 {
 	const char* TEXTURE_CATALOG = "data/textures.txt";
 	const char* ITEM_CATALOG = "data/items.txt";
+	const char* ENEMY_CATALOG = "data/enemies.txt";
+	const char* WEAPON_CATALOG = "data/weapons.txt";
 	const char* SETTINGS_FILE = "settings.txt";
 	const float MAX_DELTA = 0.05f;
+
+	std::string upper(std::string text)
+	{
+		for (std::size_t i = 0; i < text.size(); ++i)
+			if (text[i] >= 'a' && text[i] <= 'z')
+				text[i] = static_cast<char>(text[i] - 'a' + 'A');
+		return text;
+	}
 }
 
 App::App(const std::string& mapPath)
@@ -24,25 +36,63 @@ App::App(const std::string& mapPath)
 	  shader("shaders/vertexShader.glsl", "shaders/fragmentShader.glsl"),
 	  firstMapPath(mapPath),
 	  menuOpen(false),
-	  gameOver(false)
+	  gameOver(false),
+	  dead(false)
 {
+	std::srand(static_cast<unsigned int>(std::time(0)));
 	this->settings.mode = this->window.displayMode();	// o modo salvo pode ter sido recusado
 	this->input.attachWindow(this->window.sdlWindow());
 	this->input.captureMouse(true);
 	if (!this->textures.load(TEXTURE_CATALOG))
 		throw std::runtime_error("Não foi possível carregar o catálogo de texturas");
+	this->loadCatalogs();
 
-	std::vector<MapMessage> messages;
-	bool itemsOk = readItemCatalog(ITEM_CATALOG, this->items, messages);
-	printMapMessages(std::cerr, ITEM_CATALOG, messages);
-	if (!itemsOk)
-		throw std::runtime_error("Não foi possível carregar o catálogo de itens");
-
-	if (!this->loadLevel(mapPath, PlayerStats()))
+	if (!this->loadLevel(mapPath, this->initialLoadout()))
 		throw std::runtime_error("Não foi possível carregar o mapa: " + mapPath);
 }
 
-bool App::loadLevel(const std::string& mapPath, const PlayerStats& stats)
+void App::loadCatalogs()
+{
+	std::vector<MapMessage> messages;
+	bool ok = readItemCatalog(ITEM_CATALOG, this->items, messages);
+	printMapMessages(std::cerr, ITEM_CATALOG, messages);
+	messages.clear();
+	ok = readEnemyCatalog(ENEMY_CATALOG, this->enemyDefs, messages) && ok;
+	printMapMessages(std::cerr, ENEMY_CATALOG, messages);
+	messages.clear();
+	ok = readWeaponCatalog(WEAPON_CATALOG, this->weaponDefs, messages) && ok;
+	printMapMessages(std::cerr, WEAPON_CATALOG, messages);
+	messages.clear();
+	ok = checkCatalogSymbols(this->items, this->enemyDefs, messages) && ok;
+	printMapMessages(std::cerr, "data/", messages);
+	if (!ok)
+		throw std::runtime_error("Catálogo de itens, inimigos ou armas com erro");
+}
+
+PlayerLoadout App::initialLoadout() const
+{
+	// Começa com a primeira arma do catálogo (menor slot), pente cheio.
+	PlayerLoadout loadout;
+	const WeaponDef& first = this->weaponDefs.begin()->second;
+	loadout.weapons.owned[first.slot] = true;
+	loadout.weapons.clip[first.slot] = first.magazine;
+	loadout.weapons.current = first.slot;
+	return loadout;
+}
+
+PlayerLoadout App::currentLoadout()
+{
+	PlayerLoadout loadout = this->levelStart;
+	if (const Health* health = this->scene.healths.get(this->scene.player))
+		loadout.health = health->hp;
+	if (const PlayerStats* stats = this->scene.playerStats.get(this->scene.player))
+		loadout.stats = *stats;
+	if (const WeaponInventory* weapons = this->scene.weapons.get(this->scene.player))
+		loadout.weapons = *weapons;
+	return loadout;
+}
+
+bool App::loadLevel(const std::string& mapPath, const PlayerLoadout& loadout)
 {
 	MapData map;
 	std::vector<MapMessage> messages;
@@ -50,33 +100,44 @@ bool App::loadLevel(const std::string& mapPath, const PlayerStats& stats)
 	MapCatalogs catalogs;
 	catalogs.textureIds = &textureIds;
 	catalogs.items = &this->items;
+	catalogs.enemies = &this->enemyDefs;
+	catalogs.weapons = &this->weaponDefs;
 	if (loadMapFile(mapPath, map, messages))
 		validateMap(map, catalogs, messages);
 	printMapMessages(std::cerr, mapPath, messages);
 	if (hasMapErrors(messages))
 		return false;
 
-	PlayerStats carried = stats;
-	carried.hasKey = false;
+	// Estado "limpo" de entrada na fase: sem chave, sem recarga/tiro pela metade.
+	PlayerLoadout carried = loadout;
+	carried.stats.hasKey = false;
+	carried.weapons.reloadTimer = 0.0f;
+	carried.weapons.cooldown = 0.0f;
+	carried.weapons.flashTimer = 0.0f;
+	carried.weapons.triggerReady = false;
+	this->levelStart = carried;
+
 	this->scene.clear();
-	this->mapBuild.build(this->scene, map, this->items, carried);
-	this->scene.cameraEntity()->camera.mouseSensitivity = this->settings.mouseSensitivity;
+	this->mapBuild.build(this->scene, map, this->items, this->enemyDefs, carried);
+	if (Camera* camera = this->scene.cameras.get(this->scene.player))
+		camera->mouseSensitivity = this->settings.mouseSensitivity;
+	this->currentMapPath = mapPath;
 	this->nextMapPath = map.nextMapPath;
+	this->dead = false;
 	std::cout << "Mapa carregado: " << mapPath << std::endl;
 	return true;
 }
 
 void App::finishLevel()
 {
-	Entity* player = this->scene.cameraEntity();
-	PlayerStats stats = (player && player->hasPlayerStats) ? player->playerStats : PlayerStats();
+	PlayerLoadout loadout = this->currentLoadout();
 	if (this->nextMapPath.empty())
 	{
 		this->gameOver = true;
 		return;
 	}
 	std::string next = this->nextMapPath;
-	if (!this->loadLevel(next, stats))
+	if (!this->loadLevel(next, loadout))
 	{
 		std::cerr << "Não foi possível carregar o próximo mapa: " << next << std::endl;
 		this->gameOver = true;
@@ -104,14 +165,33 @@ void App::updateMenu()
 	else if (action == OptionsMenu::Save)
 		saveSettings(SETTINGS_FILE, this->settings);
 
-	if (Entity* player = this->scene.cameraEntity())
-		player->camera.mouseSensitivity = this->settings.mouseSensitivity;
+	if (Camera* camera = this->scene.cameras.get(this->scene.player))
+		camera->mouseSensitivity = this->settings.mouseSensitivity;
+	// Clique que fechou o menu não vira tiro.
+	if (!this->menuOpen)
+		if (WeaponInventory* weapons = this->scene.weapons.get(this->scene.player))
+			if (action == OptionsMenu::Close)
+				weapons->triggerReady = false;
 }
 
 void App::drawMenu()
 {
 	if (this->menuOpen)
 		this->optionsMenu.draw(this->window, this->settings);
+}
+
+void App::drawHud()
+{
+	const Health* health = this->scene.healths.get(this->scene.player);
+	const PlayerStats* stats = this->scene.playerStats.get(this->scene.player);
+	const WeaponInventory* weapons = this->scene.weapons.get(this->scene.player);
+	if (!health || !stats || !weapons)
+		return;
+	std::string weaponName;
+	std::map<int, WeaponDef>::const_iterator it = this->weaponDefs.find(weapons->current);
+	if (it != this->weaponDefs.end())
+		weaponName = upper(it->second.name);
+	this->hud.draw(this->window, *health, *stats, *weapons, weaponName, this->scene.events());
 }
 
 void App::run()
@@ -128,28 +208,37 @@ void App::run()
 			dt = MAX_DELTA;
 
 		this->input.poll();
-
 		this->updateMenu();
 
-		if (this->gameOver)
+		if (this->gameOver || this->dead)
 		{
-			if (!this->menuOpen && this->input.confirm && this->loadLevel(this->firstMapPath, PlayerStats()))
-				this->gameOver = false;
+			if (!this->menuOpen && this->input.confirm)
+			{
+				if (this->gameOver && this->loadLevel(this->firstMapPath, this->initialLoadout()))
+					this->gameOver = false;
+				else if (this->dead)
+					this->loadLevel(this->currentMapPath, this->levelStart);
+			}
 			glViewport(0, 0, this->window.width(), this->window.height());
-			this->hud.drawGameOver(this->window);
+			if (this->gameOver)
+				this->hud.drawGameOver(this->window);
+			else
+				this->hud.drawDeath(this->window);
 			this->drawMenu();
 			this->window.swap();
 			continue;
 		}
 
-		// Com o menu aberto o jogador fica parado (portas e itens seguem normais).
+		// Com o menu aberto o jogo fica pausado.
 		if (!this->menuOpen)
 		{
 			this->cameraSystem.update(this->scene, this->input, dt);
 			this->interactionSystem.update(this->scene, this->input);
+			this->weaponSystem.update(this->scene, this->input, dt, this->weaponDefs);
+			this->enemySystem.update(this->scene, dt, this->items);
+			this->doorSystem.update(this->scene, dt);
+			this->pickupSystem.update(this->scene, this->weaponDefs);
 		}
-		this->doorSystem.update(this->scene, dt);
-		this->pickupSystem.update(this->scene);
 
 		GameEvents& events = this->scene.events();
 		if (events.messageTimer > 0.0f)
@@ -160,12 +249,14 @@ void App::run()
 			continue;
 		}
 
-		this->renderSystem.draw(this->scene, this->window, this->shader, this->textures);
-		Entity* cameraEntity = this->scene.cameraEntity();
-		if (cameraEntity && cameraEntity->hasPlayerStats)
-			this->hud.draw(this->window, cameraEntity->playerStats, events);
+		this->renderSystem.draw(this->scene, this->window, this->shader, this->textures, this->weaponDefs);
+		this->drawHud();
 		this->drawMenu();
 		this->window.swap();
+
+		const Health* health = this->scene.healths.get(this->scene.player);
+		if (health && health->hp <= 0)
+			this->dead = true;
 	}
 
 	this->input.captureMouse(false);

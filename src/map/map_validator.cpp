@@ -165,7 +165,13 @@ namespace
 		}
 	}
 
-	void checkItems(const MapData& map, const MapCatalogs& catalogs, std::vector<MapMessage>& messages)
+	bool missingTexture(const MapCatalogs& catalogs, int textureId)
+	{
+		return catalogs.textureIds && catalogs.textureIds->find(textureId) == catalogs.textureIds->end();
+	}
+
+	// Letras da grade: item (data/items.txt) ou inimigo (data/enemies.txt).
+	void checkObjects(const MapData& map, const MapCatalogs& catalogs, std::vector<MapMessage>& messages)
 	{
 		bool seen[26] = {false};
 		bool hasKey = false;
@@ -175,23 +181,50 @@ namespace
 			for (std::size_t col = 0; col < cells.size(); ++col)
 			{
 				char cell = cells[col];
-				if (!isMapItemCell(cell) || seen[cell - 'A'])
+				if (!isMapObjectCell(cell) || seen[cell - 'A'])
 					continue;
 				seen[cell - 'A'] = true;
-				if (!catalogs.items)
-					continue;
-				std::map<char, ItemDef>::const_iterator it = catalogs.items->find(cell);
-				if (it == catalogs.items->end())
+				int line = map.rowLines[row];
+
+				const ItemDef* item = 0;
+				const EnemyDef* enemy = 0;
+				if (catalogs.items)
 				{
-					addMapWarning(messages, map.rowLines[row], std::string("item '") + cell
-						+ "' não existe no catálogo de itens; a célula fica vazia");
-					continue;
+					std::map<char, ItemDef>::const_iterator it = catalogs.items->find(cell);
+					if (it != catalogs.items->end())
+						item = &it->second;
 				}
-				if (it->second.effect == ItemDef::Key)
-					hasKey = true;
-				if (catalogs.textureIds && catalogs.textureIds->find(it->second.textureId) == catalogs.textureIds->end())
-					addMapWarning(messages, map.rowLines[row], "textura " + toString(it->second.textureId)
-						+ " do item '" + it->second.name + "' não existe no catálogo de texturas");
+				if (catalogs.enemies)
+				{
+					std::map<char, EnemyDef>::const_iterator it = catalogs.enemies->find(cell);
+					if (it != catalogs.enemies->end())
+						enemy = &it->second;
+				}
+
+				if (item)
+				{
+					if (item->effect == ItemDef::Key)
+						hasKey = true;
+					if (missingTexture(catalogs, item->textureId))
+						addMapWarning(messages, line, "textura " + toString(item->textureId)
+							+ " do item '" + item->name + "' não existe no catálogo de texturas");
+					if (item->effect == ItemDef::Weapon && catalogs.weapons
+						&& catalogs.weapons->find(item->amount) == catalogs.weapons->end())
+						addMapWarning(messages, line, "item '" + item->name + "' dá a arma do slot "
+							+ toString(item->amount) + ", que não existe em data/weapons.txt");
+				}
+				else if (enemy)
+				{
+					if (missingTexture(catalogs, enemy->textureId))
+						addMapWarning(messages, line, "textura " + toString(enemy->textureId)
+							+ " do inimigo '" + enemy->name + "' não existe no catálogo de texturas");
+					if (enemy->drop != '\0' && catalogs.items && catalogs.items->find(enemy->drop) == catalogs.items->end())
+						addMapWarning(messages, line, "drop '" + std::string(1, enemy->drop) + "' do inimigo '"
+							+ enemy->name + "' não existe no catálogo de itens");
+				}
+				else if (catalogs.items || catalogs.enemies)
+					addMapWarning(messages, line, std::string("letra '") + cell
+						+ "' não é item nem inimigo nos catálogos; a célula fica vazia");
 			}
 		}
 		int locked = firstLineOf(map, 'L');
@@ -266,7 +299,7 @@ namespace
 }
 
 MapCatalogs::MapCatalogs()
-	: textureIds(0), items(0)
+	: textureIds(0), items(0), enemies(0), weapons(0)
 {}
 
 bool validateMap(const MapData& map, const MapCatalogs& catalogs, std::vector<MapMessage>& messages)
@@ -282,7 +315,7 @@ bool validateMap(const MapData& map, const MapCatalogs& catalogs, std::vector<Ma
 		map.doorLine > 0 ? "a textura de 'door'" : "a textura de '#'", messages);
 	checkObjectDirective(map, 'X', map.exitLine, "exit", "a textura de '#'", messages);
 	checkExit(map, exitReached, messages);
-	checkItems(map, catalogs, messages);
+	checkObjects(map, catalogs, messages);
 	if (catalogs.textureIds)
 		checkTextures(map, *catalogs.textureIds, messages);
 

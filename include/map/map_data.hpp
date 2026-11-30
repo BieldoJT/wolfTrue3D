@@ -52,9 +52,9 @@ bool isMapExitCell(char cell);
 bool isMapSolidCell(char cell);
 // 'D' porta, 'L' porta trancada
 bool isMapDoorCell(char cell);
-// Letras maiúsculas que não são 'P', 'D', 'L', 'X': itens de data/items.txt
-bool isMapItemCell(char cell);
-// Células aceitas na grade: paredes, '.', ' ', 'P', portas, 'X' e letras de item
+// Letras maiúsculas que não são 'P', 'D', 'L', 'X': objetos (itens de data/items.txt ou inimigos de data/enemies.txt)
+bool isMapObjectCell(char cell);
+// Células aceitas na grade: paredes, '.', ' ', 'P', portas, 'X' e letras de objeto
 bool isMapGridChar(char cell);
 
 // Célula da grade ou '\0' fora dela.

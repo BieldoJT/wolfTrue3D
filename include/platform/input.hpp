@@ -27,6 +27,8 @@ class Input
 		bool menuUp;
 		bool menuDown;
 		bool mouseClicked;	// botão esquerdo apertado neste quadro
+		bool reload;		// R, só no quadro em que foi apertado
+		int weaponSlot;		// 1-9 apertado neste quadro (0 = nenhum)
 		bool use;		// E ou espaço, só no quadro em que foi apertado
 		bool confirm;	// Enter, só no quadro em que foi apertado
 
