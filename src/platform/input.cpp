@@ -28,6 +28,8 @@ Input::Input()
 	  menuUp(false),
 	  menuDown(false),
 	  mouseClicked(false),
+	  reload(false),
+	  weaponSlot(0),
 	  use(false),
 	  confirm(false)
 {}
@@ -69,6 +71,8 @@ void Input::poll()
 	this->menuUp = false;
 	this->menuDown = false;
 	this->mouseClicked = false;
+	this->reload = false;
+	this->weaponSlot = 0;
 	this->use = false;
 	this->confirm = false;
 
@@ -91,6 +95,10 @@ void Input::poll()
 				this->captureMouse(!this->mouseCaptured);
 			else if ((key == SDLK_e || key == SDLK_SPACE) && event.key.repeat == 0)
 				this->use = true;
+			else if (key == SDLK_r && event.key.repeat == 0)
+				this->reload = true;
+			else if (key >= SDLK_1 && key <= SDLK_9 && event.key.repeat == 0)
+				this->weaponSlot = static_cast<int>(key - SDLK_0);
 			else if ((key == SDLK_RETURN || key == SDLK_KP_ENTER) && event.key.repeat == 0)
 				this->confirm = true;
 			else if (key == SDLK_LEFT)

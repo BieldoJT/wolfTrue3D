@@ -34,7 +34,7 @@ bool isMapDoorCell(char cell)
 	return cell == 'D' || cell == 'L';
 }
 
-bool isMapItemCell(char cell)
+bool isMapObjectCell(char cell)
 {
 	return cell >= 'A' && cell <= 'Z' && cell != 'P' && !isMapDoorCell(cell) && !isMapExitCell(cell);
 }

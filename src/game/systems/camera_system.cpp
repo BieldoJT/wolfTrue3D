@@ -1,5 +1,6 @@
 #include "game/systems/camera_system.hpp"
 #include "game/scene.hpp"
+#include "game/combat.hpp"
 #include "platform/input.hpp"
 
 #include <glm/glm.hpp>
@@ -11,12 +12,13 @@ CameraSystem::CameraSystem()
 
 void CameraSystem::update(Scene& scene, const Input& input, float dt)
 {
-	Entity* entity = scene.cameraEntity();
-	if (!entity || !entity->hasTransform)
+	Transform* transformPtr = scene.transforms.get(scene.player);
+	Camera* cameraPtr = scene.cameras.get(scene.player);
+	if (!transformPtr || !cameraPtr)
 		return;
 
-	Camera& camera = entity->camera;
-	Transform& transform = entity->transform;
+	Camera& camera = *cameraPtr;
+	Transform& transform = *transformPtr;
 
 	if (input.mouseCaptured)
 	{
@@ -54,18 +56,27 @@ void CameraSystem::update(Scene& scene, const Input& input, float dt)
 	if (input.moveLeft)
 		delta -= right * distance;
 
-	if (!entity->hasCollider)
+	// Balanço da arma ao andar.
+	if (WeaponInventory* weapons = scene.weapons.get(scene.player))
+		if (delta.x != 0.0f || delta.z != 0.0f)
+			weapons->bobTime += dt;
+
+	const Collider* collider = scene.colliders.get(scene.player);
+	if (!collider)
 	{
 		transform.position += delta;
 		return;
 	}
 
-	float radius = entity->collider.radius;
+	// Paredes, portas fechadas e inimigos vivos bloqueiam (eixo por eixo, para deslizar na parede).
+	float radius = collider->radius;
 	MapGrid& grid = scene.grid();
 	float nextX = transform.position.x + delta.x;
-	if (!grid.overlapsWall(nextX, transform.position.z, radius))
+	if (!grid.overlapsWall(nextX, transform.position.z, radius)
+		&& !Combat::overlapsEnemy(scene, nextX, transform.position.z, radius, scene.player))
 		transform.position.x = nextX;
 	float nextZ = transform.position.z + delta.z;
-	if (!grid.overlapsWall(transform.position.x, nextZ, radius))
+	if (!grid.overlapsWall(transform.position.x, nextZ, radius)
+		&& !Combat::overlapsEnemy(scene, transform.position.x, nextZ, radius, scene.player))
 		transform.position.z = nextZ;
 }

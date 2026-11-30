@@ -30,7 +30,7 @@ next level2.txt
 - `next <arquivo>`: próximo mapa, **relativo à pasta deste mapa** (`next level2.txt`). Sem `next`, acionar o `X` encerra o jogo (tela de fim).
 - Grade: `#` parede (textura de `wall <id>`), `1`-`9` parede com textura própria, `.` ou espaço vazio, `P` spawn do jogador.
 - `D` porta (abre com **E**/espaço, fica aberta 4 s e fecha sozinha), `L` porta trancada (abre só depois de pegar uma chave), `X` interruptor de saída (parede: encoste e aperte **E** para ir ao `next`). Portas precisam de paredes em dois lados opostos, que definem para onde a folha desliza.
-- Outras letras maiúsculas (exceto `P`, `D`, `L`, `X`) são **itens** do catálogo `data/items.txt` (ver [05](05-assets.md)); hoje `A` munição, `H` vida, `K` chave.
+- Outras letras maiúsculas (exceto `P`, `D`, `L`, `X`) são **objetos**: itens de `data/items.txt` ou inimigos de `data/enemies.txt` (ver [05](05-assets.md)). Hoje: `A` munição, `H` vida, `K` chave, `M` metralhadora; `G` soldado (o padrão nos mapas), `R` robô, `C` criatura. Uma letra não pode estar nos dois catálogos.
 - Linhas que começam com letra minúscula são diretivas; diretiva desconhecida gera **aviso** e é ignorada (a grade nunca tem minúsculas).
 
 ### Validação do v0 (implementada)
@@ -55,12 +55,14 @@ Mensagens no formato `arquivo:linha: erro|aviso: texto`. **Erro** impede o carre
 | aviso | `#` na grade sem linha `wall <id>` (usa a textura 1) |
 | aviso | `D`/`L`/`X` sem a linha `door`/`locked`/`exit`, ou a linha sem uso na grade |
 | aviso | Porta sem paredes em dois lados opostos |
-| aviso | Letra de item que não existe em `data/items.txt` (célula fica vazia) ou com sprite fora do catálogo de texturas |
+| aviso | Letra que não é item nem inimigo nos catálogos (célula fica vazia) |
+| aviso | Sprite de item ou inimigo fora do catálogo de texturas |
+| aviso | Item `weapon` com slot que não existe em `data/weapons.txt`; `drop` de inimigo que não é item |
 | aviso | `L` no mapa sem nenhum item de efeito `key` |
 | aviso | Nenhum `X` alcançável a partir do spawn (portas contam como passagem) |
 | aviso | `next` sem `X` na grade, ou arquivo de `next` não encontrado |
 
-Para conferir mapas sem abrir o jogo: `make mapcheck` e `./mapcheck --catalog data/textures.txt --items data/items.txt maps/*.txt`. Casos de teste em `tests/maps/` (`make test`).
+Para conferir mapas sem abrir o jogo: `make mapcheck` e `./mapcheck --catalog data/textures.txt --items data/items.txt --enemies data/enemies.txt --weapons data/weapons.txt maps/*.txt`. Casos de teste em `tests/maps/` (`make test`).
 
 ## Formato proposto (v1) **[ABERTO — validar antes de implementar]**
 
@@ -112,7 +114,7 @@ Biblioteca de formato em `include/map/` e `src/map/`, só com a biblioteca padr�
 
 - `map_parser` — `loadMapFile`/`parseMap`: sintaxe (diretivas e grade) → `MapData`.
 - `map_validator` — `validateMap`: regras de conteúdo (spawn, mapa fechado, texturas).
-- `catalog` — `readTextureCatalog` / `readItemCatalog`: lê `data/textures.txt` e `data/items.txt` sem carregar imagens.
+- `catalog` — `readTextureCatalog`, `readItemCatalog`, `readEnemyCatalog`, `readWeaponCatalog` e `checkCatalogSymbols`: lê os catálogos de `data/` sem carregar imagens.
 - `map_messages` — `MapMessage` (erro/aviso + linha) e impressão.
 
 O serializador (salvar mapa) entra junto com o editor.

@@ -2,7 +2,8 @@
 // # parede    . ou espaço vazio    P spawn do jogador
 // 1-9 parede com textura própria (wall <símbolo> <id>)
 // D porta    L porta trancada    X interruptor de saída (aperte E encostado)
-// letras de item vêm de data/items.txt (A munição, H vida, K chave)
+// letras de objeto vêm dos catálogos: itens em data/items.txt (A munição, H vida, K chave, M metralhadora)
+// e inimigos em data/enemies.txt (G soldado, R robô, C criatura)
 // wall/floor/ceiling/door/locked/exit <id> escolhem a textura no catálogo data/textures.txt
 // next <arquivo> é o próximo mapa (relativo a esta pasta)
 wall 1
@@ -14,11 +15,11 @@ door 4
 exit 6
 next level2.txt
 ################
-2..........#####
-#..A.......#...#
+2........G.#####
+#..A.......#.G.#
 2....#1....#.H.#
 #....22....D...#
 #..........#...#
 #..P.......#.AX#
-#..........#####
+#.M........#####
 #####2##########

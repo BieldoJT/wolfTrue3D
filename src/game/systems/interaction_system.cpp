@@ -11,12 +11,11 @@ namespace
 	const float REACH = 1.2f;	// alcance a partir do centro do jogador, em células
 	const float STEP = 0.05f;
 
-	Entity* doorAt(Scene& scene, int col, int row)
+	Door* doorAt(Scene& scene, int col, int row)
 	{
-		std::vector<Entity>& entities = scene.getEntities();
-		for (std::size_t i = 0; i < entities.size(); ++i)
-			if (entities[i].hasDoor && entities[i].door.col == col && entities[i].door.row == row)
-				return &entities[i];
+		for (std::size_t i = 0; i < scene.doors.size(); ++i)
+			if (scene.doors.at(i).col == col && scene.doors.at(i).row == row)
+				return &scene.doors.at(i);
 		return 0;
 	}
 }
@@ -25,14 +24,16 @@ void InteractionSystem::update(Scene& scene, const Input& input)
 {
 	if (!input.use)
 		return;
-	Entity* player = scene.cameraEntity();
-	if (!player || !player->hasTransform)
+	Transform* transform = scene.transforms.get(scene.player);
+	Camera* camera = scene.cameras.get(scene.player);
+	PlayerStats* stats = scene.playerStats.get(scene.player);
+	if (!transform || !camera)
 		return;
 
 	MapGrid& grid = scene.grid();
-	float yaw = glm::radians(player->camera.yaw);
+	float yaw = glm::radians(camera->yaw);
 	glm::vec3 dir(std::cos(yaw), 0.0f, std::sin(yaw));
-	glm::vec3 origin = player->transform.position;
+	glm::vec3 origin = transform->position;
 	int startCol = grid.cellAt(origin.x);
 	int startRow = grid.cellAt(origin.z);
 
@@ -53,13 +54,13 @@ void InteractionSystem::update(Scene& scene, const Input& input)
 		}
 		if (isMapDoorCell(cell))
 		{
-			Entity* entity = doorAt(scene, col, row);
-			if (!entity)
+			Door* found = doorAt(scene, col, row);
+			if (!found)
 				return;
-			Door& door = entity->door;
+			Door& door = *found;
 			if (door.locked)
 			{
-				if (!player->hasPlayerStats || !player->playerStats.hasKey)
+				if (!stats || !stats->hasKey)
 				{
 					scene.events().show("PORTA TRANCADA: PRECISA DA CHAVE");
 					return;

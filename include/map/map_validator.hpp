@@ -14,6 +14,8 @@ struct MapCatalogs
 {
 	const std::set<int>* textureIds;
 	const std::map<char, ItemDef>* items;
+	const std::map<char, EnemyDef>* enemies;
+	const std::map<int, WeaponDef>* weapons;
 
 	MapCatalogs();
 };

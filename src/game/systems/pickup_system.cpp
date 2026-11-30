@@ -7,60 +7,107 @@ namespace
 {
 	const float PICKUP_RADIUS = 0.5f;
 
-	std::string gainText(int amount, const char* what)
+	std::string gainText(int amount, const std::string& what)
 	{
 		std::ostringstream oss;
 		oss << "+" << amount << " " << what;
 		return oss.str();
 	}
-}
 
-void PickupSystem::update(Scene& scene)
-{
-	Entity* player = scene.cameraEntity();
-	if (!player || !player->hasTransform || !player->hasPlayerStats)
-		return;
-	PlayerStats& stats = player->playerStats;
-	glm::vec3 p = player->transform.position;
-	std::vector<Entity>& entities = scene.getEntities();
-
-	for (std::size_t i = 0; i < entities.size(); ++i)
+	std::string upper(std::string text)
 	{
-		Entity& entity = entities[i];
-		if (!entity.hasPickup || entity.pickup.collected || !entity.hasTransform)
-			continue;
-		float dx = entity.transform.position.x - p.x;
-		float dz = entity.transform.position.z - p.z;
-		if (dx * dx + dz * dz > PICKUP_RADIUS * PICKUP_RADIUS)
-			continue;
+		for (std::size_t i = 0; i < text.size(); ++i)
+			if (text[i] >= 'a' && text[i] <= 'z')
+				text[i] = static_cast<char>(text[i] - 'a' + 'A');
+		return text;
+	}
 
-		const ItemDef& item = entity.pickup.item;
-		// Como no Wolfenstein: vida/munição cheias deixam o item no chão.
+	// Aplica o item. Retorna false se não serviu (vida/munição cheias): o item fica no chão.
+	bool apply(Scene& scene, const ItemDef& item, const std::map<int, WeaponDef>& weapons)
+	{
+		PlayerStats* stats = scene.playerStats.get(scene.player);
+		Health* health = scene.healths.get(scene.player);
+		WeaponInventory* inventory = scene.weapons.get(scene.player);
+		if (!stats)
+			return false;
+
 		if (item.effect == ItemDef::Health)
 		{
-			if (stats.health >= PlayerStats::MAX_HEALTH)
-				continue;
-			int before = stats.health;
-			stats.health += item.amount;
-			if (stats.health > PlayerStats::MAX_HEALTH)
-				stats.health = PlayerStats::MAX_HEALTH;
-			scene.events().show(gainText(stats.health - before, "VIDA"));
+			if (!health || health->hp >= health->max)
+				return false;
+			int before = health->hp;
+			health->hp += item.amount;
+			if (health->hp > health->max)
+				health->hp = health->max;
+			scene.events().show(gainText(health->hp - before, "VIDA"));
 		}
 		else if (item.effect == ItemDef::Ammo)
 		{
-			if (stats.ammo >= PlayerStats::MAX_AMMO)
-				continue;
-			int before = stats.ammo;
-			stats.ammo += item.amount;
-			if (stats.ammo > PlayerStats::MAX_AMMO)
-				stats.ammo = PlayerStats::MAX_AMMO;
-			scene.events().show(gainText(stats.ammo - before, "MUNICAO"));
+			if (stats->ammo >= PlayerStats::MAX_AMMO)
+				return false;
+			int before = stats->ammo;
+			stats->ammo += item.amount;
+			if (stats->ammo > PlayerStats::MAX_AMMO)
+				stats->ammo = PlayerStats::MAX_AMMO;
+			scene.events().show(gainText(stats->ammo - before, "MUNICAO"));
+		}
+		else if (item.effect == ItemDef::Key)
+		{
+			stats->hasKey = true;
+			scene.events().show("PEGOU A CHAVE");
 		}
 		else
 		{
-			stats.hasKey = true;
-			scene.events().show("PEGOU A CHAVE");
+			std::map<int, WeaponDef>::const_iterator it = weapons.find(item.amount);
+			if (!inventory || it == weapons.end())
+				return false;
+			int slot = it->first;
+			if (inventory->owned[slot])
+			{
+				// Já tem a arma: vira munição (um pente).
+				if (stats->ammo >= PlayerStats::MAX_AMMO)
+					return false;
+				int before = stats->ammo;
+				stats->ammo += it->second.magazine;
+				if (stats->ammo > PlayerStats::MAX_AMMO)
+					stats->ammo = PlayerStats::MAX_AMMO;
+				scene.events().show(gainText(stats->ammo - before, "MUNICAO"));
+			}
+			else
+			{
+				inventory->owned[slot] = true;
+				inventory->clip[slot] = it->second.magazine;
+				inventory->current = slot;
+				inventory->reloadTimer = 0.0f;
+				scene.events().show("PEGOU " + upper(it->second.name));
+			}
 		}
-		entity.pickup.collected = true;
+		return true;
+	}
+}
+
+void PickupSystem::update(Scene& scene, const std::map<int, WeaponDef>& weapons)
+{
+	const Transform* player = scene.transforms.get(scene.player);
+	if (!player)
+		return;
+	glm::vec3 p = player->position;
+
+	for (std::size_t i = 0; i < scene.pickups.size(); ++i)
+	{
+		Pickup& pickup = scene.pickups.at(i);
+		EntityId id = scene.pickups.ownerAt(i);
+		const Transform* t = scene.transforms.get(id);
+		if (pickup.collected || !t)
+			continue;
+		float dx = t->position.x - p.x;
+		float dz = t->position.z - p.z;
+		if (dx * dx + dz * dz > PICKUP_RADIUS * PICKUP_RADIUS)
+			continue;
+		if (!apply(scene, pickup.item, weapons))
+			continue;
+		pickup.collected = true;
+		if (MeshRenderer* renderer = scene.meshRenderers.get(id))
+			renderer->visible = false;
 	}
 }

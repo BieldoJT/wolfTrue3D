@@ -100,6 +100,8 @@ namespace
 			out = ItemDef::Health;
 		else if (text == "key")
 			out = ItemDef::Key;
+		else if (text == "weapon")
+			out = ItemDef::Weapon;
 		else
 			return false;
 		return true;
@@ -136,7 +138,7 @@ bool readItemCatalog(const std::string& path, std::map<char, ItemDef>& out, std:
 			ok = false;
 			continue;
 		}
-		if (symbol.size() != 1 || !isMapItemCell(symbol[0]))
+		if (symbol.size() != 1 || !isMapObjectCell(symbol[0]))
 		{
 			addMapError(messages, lineNo, "símbolo de item deve ser uma letra maiúscula (exceto P, D, L e X)");
 			ok = false;
@@ -144,7 +146,7 @@ bool readItemCatalog(const std::string& path, std::map<char, ItemDef>& out, std:
 		}
 		if (!readEffect(effect, item.effect))
 		{
-			addMapError(messages, lineNo, "efeito '" + effect + "' desconhecido (use ammo, health ou key)");
+			addMapError(messages, lineNo, "efeito '" + effect + "' desconhecido (use ammo, health, key ou weapon)");
 			ok = false;
 			continue;
 		}
@@ -162,6 +164,180 @@ bool readItemCatalog(const std::string& path, std::map<char, ItemDef>& out, std:
 			continue;
 		}
 		out[item.symbol] = item;
+	}
+	return ok;
+}
+
+WeaponDef::WeaponDef()
+	: slot(0), textureId(0), damageMin(0), damageMax(0), fireRate(1.0f),
+	  magazine(1), reloadTime(1.0f), range(1.0f), automatic(false)
+{}
+
+EnemyDef::EnemyDef()
+	: symbol('\0'), textureId(0), health(1), speed(1.0f), damageMin(0), damageMax(0),
+	  fireRate(1.0f), range(1.0f), sight(1.0f), accuracy(0.5f), drop('\0')
+{}
+
+namespace
+{
+	bool isComment(const std::string& line)
+	{
+		return line.empty() || (line.size() >= 2 && line[0] == '/' && line[1] == '/');
+	}
+
+	std::string toText(int value)
+	{
+		std::ostringstream oss;
+		oss << value;
+		return oss.str();
+	}
+}
+
+bool readWeaponCatalog(const std::string& path, std::map<int, WeaponDef>& out, std::vector<MapMessage>& messages)
+{
+	out.clear();
+	std::ifstream file(path.c_str());
+	if (!file)
+	{
+		addMapError(messages, 0, "não foi possível abrir o catálogo de armas");
+		return false;
+	}
+
+	bool ok = true;
+	std::string line;
+	int lineNo = 0;
+	while (std::getline(file, line))
+	{
+		++lineNo;
+		trim(line);
+		if (isComment(line))
+			continue;
+
+		std::istringstream iss(line);
+		WeaponDef weapon;
+		std::string mode;
+		if (!(iss >> weapon.slot >> weapon.name >> weapon.textureId >> weapon.damageMin >> weapon.damageMax
+			>> weapon.fireRate >> weapon.magazine >> weapon.reloadTime >> weapon.range >> mode))
+		{
+			addMapError(messages, lineNo, "use 'slot nome textura dano_min dano_max cadência pente recarga alcance modo'");
+			ok = false;
+			continue;
+		}
+		if (weapon.slot < 1 || weapon.slot > 9)
+		{
+			addMapError(messages, lineNo, "slot da arma deve ser de 1 a 9");
+			ok = false;
+			continue;
+		}
+		if (mode != "semi" && mode != "auto")
+		{
+			addMapError(messages, lineNo, "modo '" + mode + "' desconhecido (use semi ou auto)");
+			ok = false;
+			continue;
+		}
+		weapon.automatic = mode == "auto";
+		if (weapon.textureId <= 0 || weapon.damageMin < 0 || weapon.damageMax < weapon.damageMin
+			|| weapon.fireRate <= 0.0f || weapon.magazine <= 0 || weapon.reloadTime < 0.0f || weapon.range <= 0.0f)
+		{
+			addMapError(messages, lineNo, "valores inválidos (textura > 0, dano_max >= dano_min >= 0, cadência, pente e alcance > 0)");
+			ok = false;
+			continue;
+		}
+		if (out.find(weapon.slot) != out.end())
+		{
+			addMapError(messages, lineNo, "slot de arma repetido: " + toText(weapon.slot));
+			ok = false;
+			continue;
+		}
+		out[weapon.slot] = weapon;
+	}
+	if (out.empty() && ok)
+	{
+		addMapError(messages, 0, "catálogo de armas vazio (o jogador precisa de pelo menos uma arma)");
+		ok = false;
+	}
+	return ok;
+}
+
+bool readEnemyCatalog(const std::string& path, std::map<char, EnemyDef>& out, std::vector<MapMessage>& messages)
+{
+	out.clear();
+	std::ifstream file(path.c_str());
+	if (!file)
+	{
+		addMapError(messages, 0, "não foi possível abrir o catálogo de inimigos");
+		return false;
+	}
+
+	bool ok = true;
+	std::string line;
+	int lineNo = 0;
+	while (std::getline(file, line))
+	{
+		++lineNo;
+		trim(line);
+		if (isComment(line))
+			continue;
+
+		std::istringstream iss(line);
+		EnemyDef enemy;
+		std::string symbol;
+		std::string drop;
+		if (!(iss >> symbol >> enemy.name >> enemy.textureId >> enemy.health >> enemy.speed >> enemy.damageMin
+			>> enemy.damageMax >> enemy.fireRate >> enemy.range >> enemy.sight >> enemy.accuracy >> drop))
+		{
+			addMapError(messages, lineNo,
+				"use 'símbolo nome textura vida velocidade dano_min dano_max cadência alcance visão precisão drop'");
+			ok = false;
+			continue;
+		}
+		if (symbol.size() != 1 || !isMapObjectCell(symbol[0]))
+		{
+			addMapError(messages, lineNo, "símbolo de inimigo deve ser uma letra maiúscula (exceto P, D, L e X)");
+			ok = false;
+			continue;
+		}
+		if (drop != "-" && (drop.size() != 1 || !isMapObjectCell(drop[0])))
+		{
+			addMapError(messages, lineNo, "drop deve ser a letra de um item ou '-'");
+			ok = false;
+			continue;
+		}
+		if (enemy.textureId <= 0 || enemy.health <= 0 || enemy.speed < 0.0f || enemy.damageMin < 0
+			|| enemy.damageMax < enemy.damageMin || enemy.fireRate <= 0.0f || enemy.range <= 0.0f
+			|| enemy.sight <= 0.0f || enemy.accuracy < 0.0f || enemy.accuracy > 1.0f)
+		{
+			addMapError(messages, lineNo, "valores inválidos (vida, textura, cadência, alcance e visão > 0; precisão de 0 a 1)");
+			ok = false;
+			continue;
+		}
+		enemy.symbol = symbol[0];
+		enemy.drop = drop == "-" ? '\0' : drop[0];
+		if (out.find(enemy.symbol) != out.end())
+		{
+			addMapError(messages, lineNo, "símbolo de inimigo repetido: " + symbol);
+			ok = false;
+			continue;
+		}
+		out[enemy.symbol] = enemy;
+	}
+	return ok;
+}
+
+bool checkCatalogSymbols(const std::map<char, ItemDef>& items, const std::map<char, EnemyDef>& enemies,
+	std::vector<MapMessage>& messages)
+{
+	bool ok = true;
+	for (std::map<char, EnemyDef>::const_iterator it = enemies.begin(); it != enemies.end(); ++it)
+	{
+		if (items.find(it->first) != items.end())
+		{
+			addMapError(messages, 0, std::string("símbolo '") + it->first + "' está em items.txt e em enemies.txt");
+			ok = false;
+		}
+		if (it->second.drop != '\0' && items.find(it->second.drop) == items.end())
+			addMapWarning(messages, 0, "drop '" + std::string(1, it->second.drop) + "' do inimigo '"
+				+ it->second.name + "' não existe em items.txt");
 	}
 	return ok;
 }

@@ -1,0 +1,8 @@
+// Armas do jogador: slot nome textura dano_min dano_max cadência pente recarga alcance modo
+// - slot: 1-9, tecla para trocar; o jogo começa com a arma do menor slot
+// - textura: folha 256x64 com 4 quadros (parada, tiro, recuo, recarga) em data/textures.txt
+// - cadência: tiros por segundo; recarga: segundos; alcance: células
+// - modo: semi (um tiro por clique) ou auto (atira enquanto segura o botão)
+// A munição de reserva é compartilhada entre as armas.
+1 pistola 13 8 14 3 8 1.2 20 semi
+2 metralhadora 14 6 12 9 30 1.8 20 auto

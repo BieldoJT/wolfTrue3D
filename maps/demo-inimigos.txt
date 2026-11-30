@@ -1,0 +1,15 @@
+// demo-inimigos: os três tipos de inimigo do catálogo lado a lado (fora da campanha).
+// Rode com: ./wolf maps/demo-inimigos.txt
+// G soldado (padrão)    R robô sentinela    C criatura
+wall 1
+floor 2
+ceiling 2
+############
+#..........#
+#..G..R..C.#
+#..........#
+#..........#
+#....A.H...#
+#..........#
+#.....P....#
+############

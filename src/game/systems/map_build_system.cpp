@@ -1,7 +1,10 @@
 #include "game/systems/map_build_system.hpp"
-#include "game/map_grid.hpp"
+#include "game/combat.hpp"
+#include "game/player_loadout.hpp"
 #include "game/scene.hpp"
 #include "map/map_data.hpp"
+
+#include <cmath>
 
 namespace
 {
@@ -9,35 +12,68 @@ namespace
 	const float DOOR_THICKNESS = 0.1f;
 	const float ITEM_SIZE = 0.5f;
 
-	Entity& addBlock(Scene& scene, float x, float z, int textureId)
+	EntityId addBlock(Scene& scene, float x, float z, int textureId)
 	{
-		Entity& block = scene.addEntity();
-		block.hasTransform = true;
-		block.transform.position = glm::vec3(x, 0.0f, z);
-		block.transform.scale = glm::vec3(1.0f);
-		block.hasMeshRenderer = true;
-		block.meshRenderer.mesh = &scene.cubeMesh();
-		block.meshRenderer.textureId = textureId;
-		return block;
+		EntityId id = scene.createEntity();
+		Transform& t = scene.transforms.add(id);
+		t.position = glm::vec3(x, 0.0f, z);
+		t.scale = glm::vec3(1.0f);
+		MeshRenderer& r = scene.meshRenderers.add(id);
+		r.mesh = &scene.cubeMesh();
+		r.textureId = textureId;
+		return id;
+	}
+
+	void spawnEnemy(Scene& scene, const EnemyDef& def, int col, int row)
+	{
+		EntityId id = scene.createEntity();
+		Transform& t = scene.transforms.add(id);
+		t.position = glm::vec3(static_cast<float>(col) * CELL, 0.0f, static_cast<float>(row) * CELL);
+		t.scale = glm::vec3(1.0f);	// sprite do chão (-0.5) ao teto (0.5)
+		MeshRenderer& r = scene.meshRenderers.add(id);
+		r.mesh = &scene.quadMesh();
+		r.textureId = def.textureId;
+		r.billboard = true;
+		r.frameCount = Enemy::FrameCount;
+		Collider& c = scene.colliders.add(id);
+		c.radius = Combat::ENEMY_RADIUS;
+		scene.healths.add(id, Health(def.health));
+		Enemy& e = scene.enemies.add(id);
+		e.def = def;
+		e.homeCol = col;
+		e.homeRow = row;
+		e.lastHp = def.health;
+		e.facing = Combat::random01() * 6.2831853f;
+		e.sightTimer = Combat::random01() * 0.2f;
 	}
 }
 
+EntityId MapBuildSystem::spawnItem(Scene& scene, const ItemDef& item, float x, float z)
+{
+	EntityId id = scene.createEntity();
+	Transform& t = scene.transforms.add(id);
+	t.position = glm::vec3(x, -0.5f + ITEM_SIZE * 0.5f, z);
+	t.scale = glm::vec3(ITEM_SIZE);
+	MeshRenderer& r = scene.meshRenderers.add(id);
+	r.mesh = &scene.quadMesh();
+	r.textureId = item.textureId;
+	r.billboard = true;
+	Pickup& p = scene.pickups.add(id);
+	p.item = item;
+	return id;
+}
+
 void MapBuildSystem::build(Scene& scene, const MapData& map, const std::map<char, ItemDef>& items,
-	const PlayerStats& stats)
+	const std::map<char, EnemyDef>& enemies, const PlayerLoadout& loadout)
 {
 	const std::vector<std::string>& rows = map.rows;
 	scene.grid().cellSize = CELL;
 	scene.grid().rows = rows;
 
-	std::size_t cellCount = 0;
 	std::size_t maxCols = 0;
 	for (std::size_t r = 0; r < rows.size(); ++r)
-	{
-		cellCount += rows[r].size();
 		if (rows[r].size() > maxCols)
 			maxCols = rows[r].size();
-	}
-	scene.reserve(cellCount + 3);
 
 	// Uma textura por célula: o quad cobre a grade inteira e repete o tile.
 	float cols = static_cast<float>(maxCols);
@@ -45,16 +81,13 @@ void MapBuildSystem::build(Scene& scene, const MapData& map, const std::map<char
 	Mesh::uploadPlane(scene.planeMesh(), cols, depth);
 	for (int i = 0; i < 2; ++i)
 	{
-		Entity& plane = scene.addEntity();
-		plane.hasTransform = true;
-		plane.transform.position = glm::vec3(
-			(cols - 1.0f) * 0.5f * CELL,
-			i == 0 ? -0.5f : 0.5f,
-			(depth - 1.0f) * 0.5f * CELL);
-		plane.transform.scale = glm::vec3(cols * CELL, 1.0f, depth * CELL);
-		plane.hasMeshRenderer = true;
-		plane.meshRenderer.mesh = &scene.planeMesh();
-		plane.meshRenderer.textureId = i == 0 ? map.floorTexture : map.ceilingTexture;
+		EntityId id = scene.createEntity();
+		Transform& t = scene.transforms.add(id);
+		t.position = glm::vec3((cols - 1.0f) * 0.5f * CELL, i == 0 ? -0.5f : 0.5f, (depth - 1.0f) * 0.5f * CELL);
+		t.scale = glm::vec3(cols * CELL, 1.0f, depth * CELL);
+		MeshRenderer& r = scene.meshRenderers.add(id);
+		r.mesh = &scene.planeMesh();
+		r.textureId = i == 0 ? map.floorTexture : map.ceilingTexture;
 	}
 
 	for (std::size_t row = 0; row < rows.size(); ++row)
@@ -71,42 +104,38 @@ void MapBuildSystem::build(Scene& scene, const MapData& map, const std::map<char
 			else if (isMapDoorCell(cell))
 			{
 				// Folha fina no meio da célula, atravessando o corredor.
-				Entity& door = addBlock(scene, x, z, mapWallTextureFor(map, cell));
-				door.hasDoor = true;
-				door.door.col = static_cast<int>(col);
-				door.door.row = static_cast<int>(row);
-				door.door.locked = cell == 'L';
-				door.door.alongX = mapDoorAxis(map, static_cast<int>(col), static_cast<int>(row)) != DoorAxisZ;
-				door.door.closedPosition = door.transform.position;
-				door.transform.scale = door.door.alongX
+				EntityId id = addBlock(scene, x, z, mapWallTextureFor(map, cell));
+				Door& door = scene.doors.add(id);
+				door.col = static_cast<int>(col);
+				door.row = static_cast<int>(row);
+				door.locked = cell == 'L';
+				door.alongX = mapDoorAxis(map, static_cast<int>(col), static_cast<int>(row)) != DoorAxisZ;
+				door.closedPosition = glm::vec3(x, 0.0f, z);
+				scene.transforms.get(id)->scale = door.alongX
 					? glm::vec3(1.0f, 1.0f, DOOR_THICKNESS)
 					: glm::vec3(DOOR_THICKNESS, 1.0f, 1.0f);
 			}
-			else if (isMapItemCell(cell))
+			else if (isMapObjectCell(cell))
 			{
-				std::map<char, ItemDef>::const_iterator it = items.find(cell);
-				if (it == items.end())
-					continue;	// o validador já avisou
-				Entity& item = scene.addEntity();
-				item.hasTransform = true;
-				item.transform.position = glm::vec3(x, -0.5f + ITEM_SIZE * 0.5f, z);
-				item.transform.scale = glm::vec3(ITEM_SIZE);
-				item.hasMeshRenderer = true;
-				item.meshRenderer.mesh = &scene.quadMesh();
-				item.meshRenderer.textureId = it->second.textureId;
-				item.meshRenderer.billboard = true;
-				item.hasPickup = true;
-				item.pickup.item = it->second;
+				std::map<char, ItemDef>::const_iterator item = items.find(cell);
+				std::map<char, EnemyDef>::const_iterator enemy = enemies.find(cell);
+				if (item != items.end())
+					spawnItem(scene, item->second, x, z);
+				else if (enemy != enemies.end())
+					spawnEnemy(scene, enemy->second, static_cast<int>(col), static_cast<int>(row));
+				// letra desconhecida: o validador já avisou
 			}
 		}
 	}
 
-	Entity& player = scene.addEntity();
-	player.hasTransform = true;
-	player.transform.position = glm::vec3(
-		static_cast<float>(map.spawnCol) * CELL, 0.0f, static_cast<float>(map.spawnRow) * CELL);
-	player.hasCamera = true;
-	player.hasCollider = true;
-	player.hasPlayerStats = true;
-	player.playerStats = stats;
+	EntityId player = scene.createEntity();
+	scene.player = player;
+	Transform& t = scene.transforms.add(player);
+	t.position = glm::vec3(static_cast<float>(map.spawnCol) * CELL, 0.0f, static_cast<float>(map.spawnRow) * CELL);
+	scene.cameras.add(player);
+	scene.colliders.add(player);
+	scene.playerStats.add(player, loadout.stats);
+	Health& health = scene.healths.add(player, Health(100));
+	health.hp = loadout.health;
+	scene.weapons.add(player, loadout.weapons);
 }

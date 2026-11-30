@@ -7,22 +7,38 @@ namespace
 {
 	const float OPEN_SPEED = 1.25f;		// fração da porta por segundo (~0.8 s para abrir)
 	const float STAY_OPEN = 4.0f;		// segundos aberta antes de tentar fechar
-	const float PASSABLE_AT = 0.9f;		// a partir daqui o jogador passa
+	const float PASSABLE_AT = 0.9f;		// a partir daqui jogador e inimigos passam
 	const float SLIDE = 0.95f;			// quanto a folha entra na parede ao abrir
+
+	// Jogador ou inimigo vivo dentro da célula da porta: ela não fecha.
+	bool someoneInside(Scene& scene, const Door& door)
+	{
+		const MapGrid& grid = scene.grid();
+		const Transform* player = scene.transforms.get(scene.player);
+		const Collider* collider = scene.colliders.get(scene.player);
+		if (player && grid.overlapsCell(player->position.x, player->position.z,
+			collider ? collider->radius : 0.0f, door.col, door.row))
+			return true;
+		for (std::size_t i = 0; i < scene.enemies.size(); ++i)
+		{
+			if (scene.enemies.at(i).state == Enemy::Dead)
+				continue;
+			const Transform* t = scene.transforms.get(scene.enemies.ownerAt(i));
+			if (t && grid.overlapsCell(t->position.x, t->position.z, 0.25f, door.col, door.row))
+				return true;
+		}
+		return false;
+	}
 }
 
 void DoorSystem::update(Scene& scene, float dt)
 {
 	MapGrid& grid = scene.grid();
-	Entity* player = scene.cameraEntity();
-	std::vector<Entity>& entities = scene.getEntities();
 
-	for (std::size_t i = 0; i < entities.size(); ++i)
+	for (std::size_t i = 0; i < scene.doors.size(); ++i)
 	{
-		Entity& entity = entities[i];
-		if (!entity.hasDoor)
-			continue;
-		Door& door = entity.door;
+		Door& door = scene.doors.at(i);
+		Transform* transform = scene.transforms.get(scene.doors.ownerAt(i));
 
 		if (door.state == Door::Opening)
 		{
@@ -37,19 +53,13 @@ void DoorSystem::update(Scene& scene, float dt)
 		else if (door.state == Door::Open)
 		{
 			door.timer += dt;
-			bool blocked = player && player->hasTransform && grid.overlapsCell(
-				player->transform.position.x, player->transform.position.z,
-				player->hasCollider ? player->collider.radius : 0.0f, door.col, door.row);
-			if (door.timer >= STAY_OPEN && !blocked)
+			if (door.timer >= STAY_OPEN && !someoneInside(scene, door))
 				door.state = Door::Closing;
 		}
 		else if (door.state == Door::Closing)
 		{
-			// Não fecha em cima do jogador: volta a abrir.
-			bool blocked = player && player->hasTransform && grid.overlapsCell(
-				player->transform.position.x, player->transform.position.z,
-				player->hasCollider ? player->collider.radius : 0.0f, door.col, door.row);
-			if (blocked)
+			// Não fecha em cima de ninguém: volta a abrir.
+			if (someoneInside(scene, door))
 				door.state = Door::Opening;
 			else
 			{
@@ -62,9 +72,12 @@ void DoorSystem::update(Scene& scene, float dt)
 			}
 		}
 
-		float offset = door.openAmount * SLIDE * grid.cellSize;
-		entity.transform.position = door.closedPosition
-			+ (door.alongX ? glm::vec3(offset, 0.0f, 0.0f) : glm::vec3(0.0f, 0.0f, offset));
+		if (transform)
+		{
+			float offset = door.openAmount * SLIDE * grid.cellSize;
+			transform->position = door.closedPosition
+				+ (door.alongX ? glm::vec3(offset, 0.0f, 0.0f) : glm::vec3(0.0f, 0.0f, offset));
+		}
 
 		std::pair<int, int> key(door.col, door.row);
 		if (door.openAmount >= PASSABLE_AT)

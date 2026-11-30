@@ -29,11 +29,11 @@ Marque `[x]` ao concluir. Cada fase deve terminar jogável/testável. Não adian
 
 ## Fase 3 — Combate
 
-- [ ] Arma hitscan com tiro, recarga e cadência
-- [ ] Sprites billboard para inimigos
-- [ ] Vida e dano (jogador e inimigos)
-- [ ] IA simples: patrulhar, ver o jogador, perseguir, atirar
-- [ ] Catálogos `enemies`, `items`, `weapons`
+- [x] Arma hitscan com tiro, recarga e cadência
+- [x] Sprites billboard para inimigos
+- [x] Vida e dano (jogador e inimigos)
+- [x] IA simples: patrulhar, ver o jogador, perseguir, atirar
+- [x] Catálogos `enemies`, `items`, `weapons` (e migração para ECS por tipo)
 
 ## Fase 4 — Formato v1 de mapa
 
