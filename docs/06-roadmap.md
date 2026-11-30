@@ -7,7 +7,7 @@ Marque `[x]` ao concluir. Cada fase deve terminar jogável/testável. Não adian
 - [x] Janela SDL2 + contexto OpenGL
 - [x] Shaders, malha de cubo, texturas
 - [x] Câmera FPS com mouse look livre  (modo relativo nativo do SDL)
-- [x] Menu de opções (Ctrl): sensibilidade do mouse, resolução e modo de tela (janela, janela sem borda, tela cheia), salvos em `settings.txt`
+- [x] Menu de opções (Ctrl): sensibilidade do mouse, resolução, modo de tela (janela, janela sem borda, tela cheia) e lado da arma (direita/esquerda), salvos em `settings.txt`
 - [x] Mapa em grade carregado de arquivo + catálogo de texturas
 - [x] Colisão do jogador com paredes
 - [x] `make deps` e GLM vendido

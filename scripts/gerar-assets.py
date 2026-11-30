@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Gera as texturas e sprites do jogo em pixel art (quadros de 64x64).
+"""Gera as texturas e sprites do jogo em pixel art (quadros de 64x64; armas em 128x128).
 
 Fase 2: portas, saída e itens. Fase 3: folhas de inimigos (512x64, 8 quadros),
-armas em primeira pessoa (512x64, 8 quadros), item da metralhadora e o modelo
-de folha para quem for desenhar um inimigo novo.
+armas em primeira pessoa (1536x128, 12 quadros: parada, tiro, recuo e 9 de recarga),
+item da metralhadora e o modelo de folha para quem for desenhar um inimigo novo.
 
 Python puro (zlib + struct), sem dependências. Rode da raiz do projeto:
 
@@ -11,6 +11,7 @@ Python puro (zlib + struct), sem dependências. Rode da raiz do projeto:
 
 Sobrescreve os arquivos em images/. Os assets são próprios do projeto (ver images/CREDITS.md).
 """
+import math
 import os
 import random
 import struct
@@ -525,100 +526,298 @@ def make_enemy_template():
     img.save("modelo_inimigo.png", alpha=True)
 
 
-# Quadros das folhas de arma (512x64): parada, tiro, recuo e 5 quadros de recarga.
-# A ponta do cano fica na linha 20 do quadro nas duas armas (o jogo alinha por ela).
-WEAPON_FRAMES = 8
+# Folhas de arma em primeira pessoa: quadros quadrados, na ordem parada, tiro, recuo e os quadros de recarga.
+# As armas são desenhadas em 3/4 para a mão direita (o jogo espelha para a esquerda), num espaço de projeto
+# de 128x128 que é amostrado na resolução do quadro. Por convenção, a ponta do cano da pose parada fica no
+# ponto WEAPON_MUZZLE do quadro (o jogo alinha a arma por ele).
+# Quadros de 128x128; a folha tem 3 + 9 quadros (1536x128). O jogo conta os quadros pela largura da imagem.
+WEAPON_FRAME = 128
+WEAPON_DESIGN = 128.0
+WEAPON_MUZZLE = (48.0, 24.0)
+
+SKIN = (214, 168, 128)
+SKIN_DARK = (176, 132, 98)
+SKIN2 = (198, 152, 114)		# mão de apoio, um pouco mais escura
+SLEEVE = (88, 104, 58)
+SLEEVE_DARK = (64, 78, 42)
+OUTLINE = (15, 15, 18)
 
 
-def pistol_frame(img, ox, f):
-    """Pistola na mão, vista em primeira pessoa.
+def rotate(pt, angle):
+    """Gira em graus no sistema da imagem (y para baixo): ângulo negativo gira no sentido anti-horário."""
+    a = math.radians(angle)
+    c = math.cos(a)
+    s = math.sin(a)
+    return (pt[0] * c - pt[1] * s, pt[0] * s + pt[1] * c)
 
-    Recarga: inclina -> pente cai -> a outra mão traz o pente novo -> puxa o ferrolho -> pronta.
+
+def inside(pts, x, y):
+    hit = False
+    j = len(pts) - 1
+    for i in range(len(pts)):
+        xi, yi = pts[i]
+        xj, yj = pts[j]
+        if (yi > y) != (yj > y) and x < (xj - xi) * (y - yi) / (yj - yi) + xi:
+            hit = not hit
+        j = i
+    return hit
+
+
+class Sketch:
+    """Desenha polígonos dados no espaço de projeto (128x128) dentro de um quadro da folha."""
+
+    def __init__(self, img, ox, size):
+        self.img = img
+        self.ox = ox
+        self.size = size
+        self.k = size / WEAPON_DESIGN
+
+    def poly(self, pts, color):
+        k = self.k
+        x0 = max(0, int(math.floor(min(p[0] for p in pts) * k)))
+        x1 = min(self.size - 1, int(math.ceil(max(p[0] for p in pts) * k)))
+        y0 = max(0, int(math.floor(min(p[1] for p in pts) * k)))
+        y1 = min(self.size - 1, int(math.ceil(max(p[1] for p in pts) * k)))
+        for py in range(y0, y1 + 1):
+            for px in range(x0, x1 + 1):
+                if inside(pts, (px + 0.5) / k, (py + 0.5) / k):
+                    self.img.set(self.ox + px, py, color)
+
+    def blob(self, cx, cy, rx, ry, angle, color):
+        """Elipse girada (polígono de 16 lados)."""
+        pts = []
+        for i in range(16):
+            a = 2.0 * math.pi * i / 16
+            p = rotate((math.cos(a) * rx, math.sin(a) * ry), angle)
+            pts.append((cx + p[0], cy + p[1]))
+        self.poly(pts, color)
+
+    def flash(self, x, y, r):
+        k = self.k
+        flash(self.img, self.ox + int(x * k), int(y * k), max(3, int(r * k)), (255, 255, 230), (255, 190, 60))
+
+
+class Gun:
+    """Peças de uma arma no espaço dela (cano para -y, origem na traseira), giradas em torno da mão.
+
+    A escala (sx, sy) faz a perspectiva: a arma aponta para dentro da tela, então fica mais curta (sy)
+    e mais larga perto do jogador (sx).
     """
-    skin = (214, 168, 128)
-    skin2 = (196, 150, 112)
-    sleeve = (88, 104, 58)
-    steel = (70, 72, 80)
-    dark = (35, 36, 42)
-    light = (130, 134, 145)
-    # deslocamento vertical (para cima = negativo) e inclinação lateral por quadro
-    up = {0: 0, 1: 0, 2: -3, 3: 4, 4: 6, 5: 6, 6: 5, 7: 2}[f]
-    tilt = {3: 5, 4: 7, 5: 7, 6: 4, 7: 1}.get(f, 0)
-    x = ox + tilt
-    slide_back = 4 if f == 6 else 0
-    # manga e mão
-    img.rect(x + 24, 52 + up, x + 40, 63, sleeve)
-    img.rect(x + 26, 40 + up, x + 38, 53 + up, skin)
-    img.rect(x + 24, 44 + up, x + 26, 50 + up, skin)
-    # ferrolho (parte de cima) e corpo
-    top = 20 + up + slide_back
-    img.rect(x + 28, top, x + 36, 42 + up, steel)
-    img.rect(x + 28, top, x + 29, 42 + up, light)
-    img.rect(x + 35, top, x + 36, 42 + up, dark)
-    img.rect(x + 30, top - 2, x + 34, top, dark)
-    img.rect(x + 31, top - 4, x + 33, top - 3, light)
-    if f == 4:  # pente caindo
-        img.rect(ox + 20, 56, ox + 24, 63, dark)
-        img.rect(ox + 20, 56, ox + 20, 63, light)
-    if f == 5:  # a outra mão traz o pente novo por baixo
-        img.rect(ox + 12, 50, ox + 24, 63, skin2)
-        img.rect(ox + 22, 46, ox + 26, 56, dark)
-        img.rect(ox + 22, 46, ox + 22, 56, light)
-    if f == 6:  # puxa o ferrolho: a outra mão por cima
-        img.rect(x + 22, top - 1, x + 40, top + 6, skin2)
-        img.rect(x + 22, top + 6, x + 40, top + 7, (150, 110, 80))
-    if f == 1:
-        flash(img, ox + 32, 11, 9, (255, 255, 230), (255, 190, 60))
+
+    def __init__(self, sketch, pivot, angle, scale):
+        self.sketch = sketch
+        self.pivot = pivot
+        self.angle = angle
+        self.scale = scale
+
+    def at(self, pt):
+        p = rotate((pt[0] * self.scale[0], pt[1] * self.scale[1]), self.angle)
+        return (self.pivot[0] + p[0], self.pivot[1] + p[1])
+
+    def poly(self, pts, color, dx=0.0, dy=0.0):
+        self.sketch.poly([self.at((p[0] + dx, p[1] + dy)) for p in pts], color)
 
 
-def smg_frame(img, ox, f):
-    """Metralhadora na mão, vista em primeira pessoa.
+def pivot_for(muzzle_local, angle, scale):
+    """Ponto da mão que deixa a ponta do cano da pose parada em WEAPON_MUZZLE."""
+    m = rotate((muzzle_local[0] * scale[0], muzzle_local[1] * scale[1]), angle)
+    return (WEAPON_MUZZLE[0] - m[0], WEAPON_MUZZLE[1] - m[1])
 
-    Recarga: inclina para a esquerda -> pente sai pela direita -> pente novo entra -> puxa a alavanca -> solta.
-    """
-    skin = (214, 168, 128)
-    skin2 = (196, 150, 112)
-    sleeve = (88, 104, 58)
-    steel = (55, 58, 64)
+
+def shooting_arm(gun):
+    """Manga e mão da arma (direita), que entram pelo canto de baixo à direita."""
+    gun.poly([(0, 50), (34, 40), (90, 120), (30, 150)], SLEEVE)
+    gun.poly([(2, 54), (34, 44), (38, 52), (6, 62)], SLEEVE_DARK)
+
+
+def support_hand(sketch, x, y, tilt=0.0):
+    """Mão de apoio (esquerda): o braço vem de baixo à esquerda até o punho em (x, y)."""
+    angle = 40.0 + tilt
+    ax, ay = rotate((0, 1), angle)
+    nx, ny = -ay, ax
+    far = 140.0
+    arm = [(x + nx * 9, y + ny * 9), (x - nx * 9, y - ny * 9),
+           (x - nx * 13 + ax * far, y - ny * 13 + ay * far), (x + nx * 13 + ax * far, y + ny * 13 + ay * far)]
+    sketch.poly(arm, SLEEVE)
+    cuff = [(x + nx * 10 + ax * 18, y + ny * 10 + ay * 18), (x - nx * 10 + ax * 18, y - ny * 10 + ay * 18),
+            (x - nx * 11 + ax * 24, y - ny * 11 + ay * 24), (x + nx * 11 + ax * 24, y + ny * 11 + ay * 24)]
+    sketch.poly(cuff, SLEEVE_DARK)
+    sketch.blob(x, y, 12, 9, angle, SKIN2)
+    for i in (-5, 0, 5):	# dedos
+        fx = x + nx * i - ax * 6
+        fy = y + ny * i - ay * 6
+        sketch.blob(fx, fy, 2.6, 4.2, angle, SKIN_DARK)
+
+
+# Pistola: corpo de polímero escuro, ferrolho de aço visto por trás e pela direita.
+PISTOL_MUZZLE = (-2.0, -64.0)
+PISTOL_ANGLE = -30.0
+PISTOL_SCALE = (1.35, 0.7)
+
+
+def pistol_mag(gun, off, color_body=(30, 31, 36)):
+    gun.poly([(-5, 40), (13, 38), (17, 62), (-1, 64)], color_body, 0, off)
+    gun.poly([(-3, 60), (17, 58), (18, 64), (-2, 66)], (95, 98, 108), 0, off)
+
+
+def draw_pistol(sketch, pose):
+    angle = PISTOL_ANGLE + pose.get("angle", 0.0)
+    base = pivot_for(PISTOL_MUZZLE, PISTOL_ANGLE, PISTOL_SCALE)
+    gun = Gun(sketch, (base[0] + pose.get("dx", 0.0), base[1] + pose.get("dy", 0.0)), angle, PISTOL_SCALE)
+    slide = pose.get("slide", 0.0)
+    shooting_arm(gun)
+    mag = pose.get("mag")
+    if mag is not None:
+        pistol_mag(gun, mag)
+    grip = (38, 40, 46)
+    gun.poly([(-10, 0), (12, 0), (12, 7), (-10, 7)], (26, 27, 31))
+    gun.poly([(-9, 4), (12, 4), (20, 40), (-1, 44)], grip)
+    # mão em volta do cabo
+    gun.poly([(-14, 8), (14, 6), (26, 30), (30, 52), (4, 60), (-10, 34)], SKIN)
+    gun.poly([(16, 14), (26, 30), (24, 34), (14, 18)], SKIN_DARK)
+    gun.poly([(-12, 30), (4, 56), (2, 58), (-13, 34)], SKIN_DARK)
+    # ferrolho: face de cima clara, lateral direita mais escura, serrilhado atrás
+    top = [(-13, 0), (3, 0), (1, -62), (-6, -62)]
+    side = [(3, 0), (13, 0), (6, -62), (1, -62)]
+    gun.poly(top, (122, 126, 138), 0, slide)
+    gun.poly(side, (74, 77, 86), 0, slide)
+    gun.poly([(-13, 0), (-10, 0), (-5, -62), (-6, -62)], (168, 172, 182), 0, slide)
+    for y in (-5, -9, -13):
+        gun.poly([(4, y), (12, y), (12, y - 1.6), (4, y - 1.6)], (44, 46, 52), 0, slide)
+    # janela de ejeção e brilho na quina do ferrolho
+    gun.poly([(4, -24), (9, -24), (8, -36), (3.5, -36)], (34, 35, 40), 0, slide)
+    gun.poly([(4.5, -25), (8, -25), (7.4, -27), (4.3, -27)], (176, 140, 60), 0, slide)
+    gun.poly([(2.4, 0), (3.6, 0), (1.5, -62), (0.8, -62)], (150, 154, 166), 0, slide)
+    gun.poly([(-11, -1), (-7, -1), (-7, -7), (-11, -7)], (30, 30, 34), 0, slide)
+    gun.poly([(-3, -1), (1, -1), (1, -7), (-3, -7)], (30, 30, 34), 0, slide)
+    gun.poly([(-4, -57), (0, -57), (0, -66), (-4, -66)], (30, 30, 34), 0, slide)
+    # polegar pelo lado esquerdo e indicador esticado na lateral
+    gun.poly([(-17, 6), (-11, 6), (-10, -18), (-15, -16)], SKIN)
+    gun.poly([(-17, 6), (-15, 6), (-14, -16), (-15, -16)], SKIN_DARK)
+    gun.poly([(-14, -12), (-11, -12), (-10.5, -17), (-14.5, -15.5)], (232, 196, 170))
+    gun.poly([(11, 6), (16, 6), (13, -20), (9, -20)], SKIN2)
+    for y in (12, 22, 32):	# dobras dos dedos
+        gun.poly([(7 + y * 0.35, y), (12 + y * 0.35, y - 1), (12.5 + y * 0.35, y + 0.6), (7.5 + y * 0.35, y + 1.6)],
+                 SKIN_DARK)
+    held = pose.get("held")
+    if held is not None:
+        pistol_mag(gun, held)
+    hand = pose.get("hand")
+    if hand is not None:
+        x, y = gun.at(hand)
+        support_hand(sketch, x, y)
+    if pose.get("flash"):
+        x, y = gun.at((PISTOL_MUZZLE[0], PISTOL_MUZZLE[1] - 4))
+        sketch.flash(x, y, 16)
+
+
+PISTOL_POSES = {
+    "parada": {},
+    "tiro": {"flash": True},
+    "recuo": {"angle": 5, "dy": 3, "slide": 6},
+    # recarga: inclina, solta o pente, o pente cai, a outra mão traz o novo, encaixa,
+    # vai ao ferrolho, puxa e volta.
+    "recarga": [
+        {"angle": 10, "dx": -5, "dy": -5, "mag": 0},
+        {"angle": 16, "dx": -8, "dy": -10, "mag": 8},
+        {"angle": 16, "dx": -8, "dy": -10, "mag": 36},
+        {"angle": 16, "dx": -8, "dy": -10, "held": 46, "hand": (6, 112)},
+        {"angle": 16, "dx": -8, "dy": -10, "held": 18, "hand": (6, 84)},
+        {"angle": 15, "dx": -8, "dy": -9, "held": 0, "hand": (6, 66)},
+        {"angle": 8, "dx": -5, "dy": -6, "hand": (-2, -2)},
+        {"angle": 8, "dx": -5, "dy": -6, "slide": 10, "hand": (-2, 8)},
+        {"angle": 2, "dx": -2, "dy": -3},
+    ],
+}
+
+
+# Metralhadora: caixa da culatra larga, cano com capa furada e pente saindo pela esquerda.
+SMG_MUZZLE = (-2.0, -88.0)
+SMG_ANGLE = -26.0
+SMG_SCALE = (1.3, 0.6)
+
+
+def smg_mag(gun, off):
+    gun.poly([(-9, -34), (-9, -24), (-38, -21), (-38, -31)], (26, 28, 32), off, 0)
+    gun.poly([(-9, -34), (-9, -32), (-38, -29), (-38, -31)], (100, 104, 114), off, 0)
+    gun.poly([(-38, -32), (-34, -32), (-34, -20), (-38, -20)], (70, 73, 82), off, 0)
+
+
+def draw_smg(sketch, pose):
+    angle = SMG_ANGLE + pose.get("angle", 0.0)
+    base = pivot_for(SMG_MUZZLE, SMG_ANGLE, SMG_SCALE)
+    gun = Gun(sketch, (base[0] + pose.get("dx", 0.0), base[1] + pose.get("dy", 0.0)), angle, SMG_SCALE)
+    shooting_arm(gun)
     dark = (28, 30, 34)
-    light = (115, 120, 130)
-    wood = (110, 72, 40)
-    up = {0: 0, 1: 0, 2: -4, 3: 2, 4: 3, 5: 3, 6: 2, 7: 1}[f] + 10
-    tilt = {3: -6, 4: -8, 5: -8, 6: -5, 7: -1}.get(f, 0)
-    x = ox + tilt
-    img.rect(x + 20, 52 + up, x + 44, 63, sleeve)
-    img.rect(x + 23, 44 + up, x + 41, 54 + up, skin)
-    img.rect(x + 22, 30 + up, x + 42, 46 + up, steel)
-    img.rect(x + 22, 30 + up, x + 23, 46 + up, light)
-    img.rect(x + 41, 30 + up, x + 42, 46 + up, dark)
-    img.rect(x + 27, 14 + up, x + 37, 30 + up, dark)
-    for y in range(16 + up, 29 + up, 3):
-        img.rect(x + 28, y, x + 36, y, steel)
-    img.rect(x + 30, 10 + up, x + 34, 14 + up, steel)
-    img.rect(x + 18, 46 + up, x + 22, 58 + up, wood)
-    if f in (0, 1, 2, 3, 7):  # pente no lugar
-        img.rect(x + 43, 36 + up, x + 47, 50 + up, dark)
-    if f == 4:  # pente saindo pela direita
-        img.rect(ox + 48, 46, ox + 53, 60, dark)
-        img.rect(ox + 48, 46, ox + 48, 60, light)
-    if f == 5:  # pente novo entrando, com a outra mão
-        img.rect(x + 43, 38 + up, x + 47, 52 + up, dark)
-        img.rect(x + 43, 38 + up, x + 43, 52 + up, light)
-        img.rect(x + 45, 50, x + 57, 63, skin2)
-        img.rect(x + 45, 50, x + 57, 50, (230, 190, 150))
-    if f == 6:  # puxa a alavanca de armar
-        img.rect(x + 42, 26 + up, x + 50, 28 + up, light)
-        img.rect(x + 48, 22 + up, x + 58, 32 + up, skin2)
-        img.rect(x + 43, 36 + up, x + 47, 50 + up, dark)
-    if f == 1:
-        flash(img, ox + 32, 6 + 10, 9, (255, 255, 230), (255, 190, 60))
+    # coronha de tubo
+    gun.poly([(2, 4), (8, 4), (30, 48), (24, 50)], (46, 48, 54))
+    gun.poly([(-10, 6), (14, 4), (24, 28), (26, 48), (2, 54), (-8, 30)], SKIN)
+    gun.poly([(14, 12), (24, 28), (22, 32), (12, 16)], SKIN_DARK)
+    # culatra
+    gun.poly([(-14, 0), (4, 0), (2, -46), (-9, -46)], (104, 108, 118))
+    gun.poly([(4, 0), (14, 0), (9, -46), (2, -46)], (60, 63, 70))
+    gun.poly([(-14, 0), (-11, 0), (-8, -46), (-9, -46)], (150, 154, 164))
+    gun.poly([(-14, 0), (14, 0), (13, 5), (-13, 5)], dark)
+    # capa do cano com furos
+    gun.poly([(-6, -46), (1, -46), (0, -84), (-4, -84)], (84, 88, 98))
+    gun.poly([(1, -46), (6, -46), (4, -84), (0, -84)], (48, 50, 56))
+    for y in (-52, -60, -68, -76):
+        gun.poly([(1.5, y), (4.5, y), (4.2, y - 3), (1.3, y - 3)], (18, 18, 22))
+    gun.poly([(-4, -82), (0, -82), (0, -90), (-4, -90)], dark)
+    gun.poly([(-9, -3), (-2, -3), (-2, -10), (-9, -10)], dark)
+    gun.poly([(-7, -5), (-4, -5), (-4, -8), (-7, -8)], (70, 73, 82))
+    # encaixe do pente e pente
+    gun.poly([(-15, -37), (-8, -37), (-8, -21), (-15, -21)], (50, 52, 58))
+    mag = pose.get("mag", 0.0)
+    if mag is not None:
+        smg_mag(gun, mag)
+    # alavanca de armar na direita
+    cock = pose.get("cock", 0.0)
+    gun.poly([(10, -30), (12, -30), (11, -12), (9, -12)], (18, 18, 22))
+    gun.poly([(10, -24 + cock), (19, -24 + cock), (19, -19 + cock), (10, -19 + cock)], (150, 154, 164))
+    gun.poly([(-16, 6), (-11, 6), (-10, -14), (-15, -12)], SKIN)
+    gun.poly([(-14, -9), (-11, -9), (-10.4, -14), (-14.6, -12.5)], (232, 196, 170))
+    for y in (12, 22, 32):	# dobras dos dedos
+        gun.poly([(5 + y * 0.3, y), (10 + y * 0.3, y - 1), (10.5 + y * 0.3, y + 0.6), (5.5 + y * 0.3, y + 1.6)],
+                 SKIN_DARK)
+    held = pose.get("held")
+    if held is not None:
+        smg_mag(gun, held)
+    hand = pose.get("hand")
+    if hand is not None:
+        x, y = gun.at(hand)
+        support_hand(sketch, x, y, pose.get("hand_tilt", 0.0))
+    if pose.get("flash"):
+        x, y = gun.at((SMG_MUZZLE[0], SMG_MUZZLE[1] - 4))
+        sketch.flash(x, y, 16)
 
 
-def weapon_sheet(draw_frame, name):
-    img = Image(width=64 * WEAPON_FRAMES, height=SIZE)
-    for f in range(WEAPON_FRAMES):
-        draw_frame(img, f * 64, f)
-        outline(img, f * 64 + 1, 1, f * 64 + 62, 62, (15, 15, 18))
+SMG_POSES = {
+    "parada": {},
+    "tiro": {"flash": True},
+    "recuo": {"angle": 5, "dy": 3},
+    # recarga: inclina, pega o pente, tira, traz o novo, encaixa, bate, vai à alavanca, puxa e volta.
+    "recarga": [
+        {"angle": 12, "dx": 6, "dy": 6},
+        {"angle": 14, "dx": 7, "dy": 7, "hand": (-38, -27)},
+        {"angle": 14, "dx": 7, "dy": 7, "mag": -22, "hand": (-60, -27)},
+        {"angle": 14, "dx": 7, "dy": 7, "mag": None, "held": -44, "hand": (-82, -27)},
+        {"angle": 14, "dx": 7, "dy": 7, "mag": None, "held": -14, "hand": (-52, -27)},
+        {"angle": 13, "dx": 7, "dy": 6, "hand": (-42, -26)},
+        {"angle": 4, "dx": 3, "dy": 4, "hand": (22, -22), "hand_tilt": 20},
+        {"angle": 4, "dx": 3, "dy": 4, "cock": 10, "hand": (22, -12), "hand_tilt": 20},
+        {"angle": 2, "dx": 1, "dy": 2},
+    ],
+}
+
+
+def weapon_sheet(draw, poses, name):
+    order = [poses["parada"], poses["tiro"], poses["recuo"]] + poses["recarga"]
+    size = WEAPON_FRAME
+    img = Image(width=size * len(order), height=size)
+    for f, pose in enumerate(order):
+        draw(Sketch(img, f * size, size), pose)
+        outline(img, f * size + 1, 1, f * size + size - 2, size - 2, OUTLINE)
     img.save(name, alpha=True)
 
 
@@ -650,8 +849,8 @@ def main():
     enemy_sheet(robot_frame, "inimigo_robo.png", 11)
     enemy_sheet(creature_frame, "inimigo_criatura.png", 12)
     make_enemy_template()
-    weapon_sheet(pistol_frame, "arma_pistola.png")
-    weapon_sheet(smg_frame, "arma_metralhadora.png")
+    weapon_sheet(draw_pistol, PISTOL_POSES, "arma_pistola.png")
+    weapon_sheet(draw_smg, SMG_POSES, "arma_metralhadora.png")
     make_smg_item()
 
 

@@ -1,8 +1,9 @@
 // Armas do jogador: slot nome textura dano_min dano_max cadência pente recarga alcance modo
 //   [dispersão_parado dispersão_andando [dispersão_por_tiro dispersão_máxima recuperação]]
 // - slot: 1-9, tecla para trocar; o jogo começa com a arma do menor slot
-// - textura: folha 512x64 com 8 quadros (parada, tiro, recuo, recarga 1-5) em data/textures.txt
-// - cadência: tiros por segundo; recarga: segundos (os 5 quadros de recarga dividem esse tempo); alcance: células
+// - textura: folha de quadros quadrados lado a lado (parada, tiro, recuo e os de recarga; pelo menos 4) em
+//   data/textures.txt. O número de quadros sai da largura da imagem: 1536x128 = 12 quadros, 512x64 = 8.
+// - cadência: tiros por segundo; recarga: segundos (os quadros de recarga dividem esse tempo); alcance: células
 // - modo: semi (um tiro por clique) ou auto (atira enquanto segura o botão)
 // - dispersão (opcional): meio-ângulo do cone em graus parado e andando (padrão 0.5 e 4)
 // - dispersão por tiro (opcional, depois da dispersão): graus somados a cada tiro seguido, teto em graus

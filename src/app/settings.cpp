@@ -24,7 +24,7 @@ namespace
 }
 
 Settings::Settings()
-	: resolution(1280, 720), mode(DisplayWindowed), mouseSensitivity(0.05f)
+	: resolution(1280, 720), mode(DisplayWindowed), mouseSensitivity(0.05f), weaponHand(HandRight)
 {}
 
 const char* displayModeKey(DisplayMode mode)
@@ -34,6 +34,11 @@ const char* displayModeKey(DisplayMode mode)
 	if (mode == DisplayFullscreen)
 		return "fullscreen";
 	return "window";
+}
+
+const char* weaponHandKey(WeaponHand hand)
+{
+	return hand == HandLeft ? "left" : "right";
 }
 
 Settings loadSettings(const std::string& path)
@@ -80,6 +85,13 @@ Settings loadSettings(const std::string& path)
 			if (ok)
 				settings.mouseSensitivity = value;
 		}
+		else if (key == "hand")
+		{
+			std::string value;
+			ok = (iss >> value) && (value == "right" || value == "left");
+			if (ok)
+				settings.weaponHand = value == "left" ? HandLeft : HandRight;
+		}
 		if (!ok)
 			std::cerr << path << ":" << lineNo << ": aviso: opção inválida ignorada: " << line << std::endl;
 	}
@@ -97,6 +109,7 @@ bool saveSettings(const std::string& path, const Settings& settings)
 	file << "// Opções do jogo (geradas pelo menu de opções, Ctrl)\n"
 		<< "resolution " << settings.resolution.width << " " << settings.resolution.height << "\n"
 		<< "mode " << displayModeKey(settings.mode) << "\n"
-		<< "sensitivity " << settings.mouseSensitivity << "\n";
+		<< "sensitivity " << settings.mouseSensitivity << "\n"
+		<< "hand " << weaponHandKey(settings.weaponHand) << "\n";
 	return static_cast<bool>(file);
 }

@@ -29,12 +29,12 @@ namespace
 	{
 		int s;
 		Box panel;
-		int rowY[4];
+		int rowY[5];
 		int labelX;
 		int valueX;
 		int valueW;
 		Box track;
-		Box resLeft, resRight, modeLeft, modeRight;
+		Box resLeft, resRight, modeLeft, modeRight, handLeft, handRight;
 		Box applyButton, backButton;
 		int statusY, hintY;
 	};
@@ -45,12 +45,12 @@ namespace
 		l.s = std::max(1, std::min(h / 200, w / 245));
 		int s = l.s;
 		l.panel.w = 224 * s;
-		l.panel.h = 132 * s;
+		l.panel.h = 148 * s;
 		l.panel.x = (w - l.panel.w) / 2;
 		l.panel.y = (h - l.panel.h) / 2;
-		for (int i = 0; i < 3; ++i)
+		for (int i = 0; i < 4; ++i)
 			l.rowY[i] = l.panel.y + 30 * s + i * 16 * s;
-		l.rowY[3] = l.panel.y + 84 * s;
+		l.rowY[4] = l.panel.y + 100 * s;
 		l.labelX = l.panel.x + 8 * s;
 		l.valueX = l.panel.x + 92 * s;
 		l.valueW = 124 * s;
@@ -65,16 +65,20 @@ namespace
 		l.modeLeft.y = l.rowY[2] - 2 * s;
 		l.modeRight = resRight;
 		l.modeRight.y = l.rowY[2] - 2 * s;
+		l.handLeft = resLeft;
+		l.handLeft.y = l.rowY[3] - 2 * s;
+		l.handRight = resRight;
+		l.handRight.y = l.rowY[3] - 2 * s;
 
 		int applyW = PixelText::textWidth("APLICAR", s) + 10 * s;
 		int backW = PixelText::textWidth("VOLTAR", s) + 10 * s;
 		int gap = 12 * s;
 		int startX = l.panel.x + (l.panel.w - applyW - gap - backW) / 2;
-		Box applyButton = {startX, l.rowY[3], applyW, 13 * s};
-		Box backButton = {startX + applyW + gap, l.rowY[3], backW, 13 * s};
+		Box applyButton = {startX, l.rowY[4], applyW, 13 * s};
+		Box backButton = {startX + applyW + gap, l.rowY[4], backW, 13 * s};
 		l.applyButton = applyButton;
 		l.backButton = backButton;
-		l.statusY = l.rowY[3] + 19 * s;
+		l.statusY = l.rowY[4] + 19 * s;
 		l.hintY = l.statusY + 12 * s;
 		return l;
 	}
@@ -168,6 +172,7 @@ OptionsMenu::Action OptionsMenu::update(const Input& input, Window& window, Sett
 	int my = input.mouseY * window.height() / std::max(1, window.windowHeight());
 	Action action = None;
 	float before = settings.mouseSensitivity;
+	WeaponHand handBefore = settings.weaponHand;
 
 	// Teclado
 	if (input.menuUp)
@@ -183,6 +188,8 @@ OptionsMenu::Action OptionsMenu::update(const Input& input, Window& window, Sett
 			this->changeResolution(step);
 		else if (this->selectedRow == RowMode)
 			this->changeMode(step);
+		else if (this->selectedRow == RowHand)
+			settings.weaponHand = settings.weaponHand == HandLeft ? HandRight : HandLeft;
 		else
 			this->selectedButton = step > 0 ? 1 : 0;
 	}
@@ -223,6 +230,11 @@ OptionsMenu::Action OptionsMenu::update(const Input& input, Window& window, Sett
 			this->selectedRow = RowMode;
 			this->changeMode(l.modeLeft.contains(mx, my) ? -1 : 1);
 		}
+		else if (l.handLeft.contains(mx, my) || l.handRight.contains(mx, my))
+		{
+			this->selectedRow = RowHand;
+			settings.weaponHand = settings.weaponHand == HandLeft ? HandRight : HandLeft;
+		}
 		else if (l.applyButton.contains(mx, my))
 		{
 			this->selectedRow = RowButtons;
@@ -236,6 +248,8 @@ OptionsMenu::Action OptionsMenu::update(const Input& input, Window& window, Sett
 
 	settings.mouseSensitivity = clampSensitivity(settings.mouseSensitivity);
 	if (action == None && settings.mouseSensitivity != before && !this->dragging)
+		action = Save;
+	if (settings.weaponHand != handBefore)
 		action = Save;
 	return action;
 }
@@ -262,8 +276,8 @@ void OptionsMenu::draw(Window& window, const Settings& settings)
 		box(sel, 0.13f, 0.14f, 0.20f, h);
 	}
 
-	const char* labels[3] = {"SENSIBILIDADE", "RESOLUCAO", "MODO"};
-	for (int i = 0; i < 3; ++i)
+	const char* labels[4] = {"SENSIBILIDADE", "RESOLUCAO", "MODO", "ARMA"};
+	for (int i = 0; i < 4; ++i)
 		PixelText::text(labels[i], l.labelX, l.rowY[i], s, 0.8f, 0.8f, 0.85f, h);
 
 	// Sensibilidade
@@ -300,6 +314,12 @@ void OptionsMenu::draw(Window& window, const Settings& settings)
 		modePending ? hi[0] : 1.0f, modePending ? hi[1] : 1.0f, modePending ? hi[2] : 1.0f, h);
 	PixelText::text("<", l.modeLeft.x + 2 * s, l.rowY[2], s, 1.0f, 1.0f, 1.0f, h);
 	PixelText::text(">", l.modeRight.x + 2 * s, l.rowY[2], s, 1.0f, 1.0f, 1.0f, h);
+
+	// Lado da arma (vale na hora)
+	centeredIn(settings.weaponHand == HandLeft ? "ESQUERDA" : "DIREITA", l.valueX, l.valueW, l.rowY[3], s,
+		1.0f, 1.0f, 1.0f, h);
+	PixelText::text("<", l.handLeft.x + 2 * s, l.rowY[3], s, 1.0f, 1.0f, 1.0f, h);
+	PixelText::text(">", l.handRight.x + 2 * s, l.rowY[3], s, 1.0f, 1.0f, 1.0f, h);
 
 	// Botões
 	bool onButtons = this->selectedRow == RowButtons;
