@@ -39,15 +39,16 @@ K chave 9 key 1
 
 ## Catálogo de armas (existente)
 
-`data/weapons.txt`: `slot nome textura dano_min dano_max cadência pente recarga alcance modo`.
+`data/weapons.txt`: `slot nome textura dano_min dano_max cadência pente recarga alcance modo [dispersão_parado dispersão_andando]`.
 
 ```
-1 pistola 13 8 14 3 8 1.2 20 semi
-2 metralhadora 14 6 12 9 30 1.8 20 auto
+1 pistola 13 8 14 3 8 1.2 20 semi 0.4 3.5
+2 metralhadora 14 6 12 9 30 1.8 20 auto 0.8 5
 ```
 
 - **slot**: 1–9, a tecla que seleciona a arma. O jogo começa com a arma do menor slot.
-- **textura**: folha **256×64 com 4 quadros** — parada, tiro (clarão), recuo, recarga — desenhada na parte de baixo do quadro (a mão sai da borda inferior).
+- **textura**: folha **512×64 com 8 quadros** — parada, tiro (clarão), recuo, **recarga 1–5** — desenhada na parte de baixo do quadro (a mão sai da borda inferior), com a **ponta do cano na linha 20** (o jogo alinha a arma por ela). Os 5 quadros de recarga dividem igualmente o tempo de `recarga`; cada arma conta a sua história (a pistola solta o pente e puxa o ferrolho, a metralhadora troca o pente lateral e puxa a alavanca).
+- **dispersão** (opcional): meio-ângulo do cone, em graus, parado e andando (padrão 0,5 e 4). A mira do HUD abre e fecha conforme ela.
 - **cadência** em tiros/s, **recarga** em segundos, **alcance** em células; **modo** `semi` (um tiro por clique) ou `auto`.
 - A munição de reserva é uma só para todas as armas.
 

@@ -170,7 +170,7 @@ bool readItemCatalog(const std::string& path, std::map<char, ItemDef>& out, std:
 
 WeaponDef::WeaponDef()
 	: slot(0), textureId(0), damageMin(0), damageMax(0), fireRate(1.0f),
-	  magazine(1), reloadTime(1.0f), range(1.0f), automatic(false)
+	  magazine(1), reloadTime(1.0f), range(1.0f), automatic(false), spreadStill(0.5f), spreadMoving(4.0f)
 {}
 
 EnemyDef::EnemyDef()
@@ -219,7 +219,7 @@ bool readWeaponCatalog(const std::string& path, std::map<int, WeaponDef>& out, s
 		if (!(iss >> weapon.slot >> weapon.name >> weapon.textureId >> weapon.damageMin >> weapon.damageMax
 			>> weapon.fireRate >> weapon.magazine >> weapon.reloadTime >> weapon.range >> mode))
 		{
-			addMapError(messages, lineNo, "use 'slot nome textura dano_min dano_max cadência pente recarga alcance modo'");
+			addMapError(messages, lineNo, "use 'slot nome textura dano_min dano_max cadência pente recarga alcance modo [dispersão_parado dispersão_andando]'");
 			ok = false;
 			continue;
 		}
@@ -236,6 +236,20 @@ bool readWeaponCatalog(const std::string& path, std::map<int, WeaponDef>& out, s
 			continue;
 		}
 		weapon.automatic = mode == "auto";
+		// Campos opcionais: dispersão parado e andando (graus).
+		float still = 0.0f;
+		float moving = 0.0f;
+		if (iss >> still)
+		{
+			if (!(iss >> moving) || still < 0.0f || moving < still || moving > 45.0f)
+			{
+				addMapError(messages, lineNo, "dispersão inválida: use 'dispersão_parado dispersão_andando' em graus, andando >= parado");
+				ok = false;
+				continue;
+			}
+			weapon.spreadStill = still;
+			weapon.spreadMoving = moving;
+		}
 		if (weapon.textureId <= 0 || weapon.damageMin < 0 || weapon.damageMax < weapon.damageMin
 			|| weapon.fireRate <= 0.0f || weapon.magazine <= 0 || weapon.reloadTime < 0.0f || weapon.range <= 0.0f)
 		{

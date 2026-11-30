@@ -7,7 +7,6 @@
 
 namespace
 {
-	const float SWITCH_DELAY = 0.3f;
 	const float FLASH_TIME = 0.12f;
 	const float NOISE_RADIUS = 8.0f;	// tiro alerta inimigos até esta distância
 
@@ -16,6 +15,7 @@ namespace
 		if (inv.reloadTimer > 0.0f || inv.clip[def.slot] >= def.magazine || stats.ammo <= 0)
 			return;
 		inv.reloadTimer = def.reloadTime > 0.0f ? def.reloadTime : 0.001f;
+		inv.reloadTotal = inv.reloadTimer;
 	}
 
 	void finishReload(WeaponInventory& inv, PlayerStats& stats, const WeaponDef& def)
@@ -42,12 +42,13 @@ namespace
 	}
 
 	// Hitscan do centro da tela: primeiro inimigo vivo antes da primeira parede.
-	void shoot(Scene& scene, const Transform& player, const Camera& camera, const WeaponDef& def)
+	void shoot(Scene& scene, const Transform& player, const Camera& camera, const WeaponDef& def, float spread)
 	{
 		float yaw = glm::radians(camera.yaw);
 		float pitch = glm::radians(camera.pitch);
 		glm::vec3 dir(std::cos(yaw) * std::cos(pitch), std::sin(pitch), std::sin(yaw) * std::cos(pitch));
-		dir = glm::normalize(dir);
+		// Andando a bala sai mais longe do centro da mira (cone de "spread" graus).
+		dir = Combat::spreadDirection(glm::normalize(dir), spread);
 		glm::vec3 origin = player.position;
 		float best = Combat::rayWallDistance(scene.grid(), origin, dir, def.range * scene.grid().cellSize);
 		EntityId hit = NO_ENTITY;
@@ -74,6 +75,27 @@ namespace
 	}
 }
 
+void WeaponSystem::requestSwitch(Scene& scene, WeaponInventory& inv, int slot)
+{
+	if (slot <= 0 || slot >= WeaponInventory::SLOTS || !inv.owned[slot])
+		return;
+	if (inv.switchTimer > 0.0f)
+	{
+		inv.pendingSlot = slot;	// já trocando: só muda o destino
+		return;
+	}
+	if (slot == inv.current)
+		return;
+	if (inv.reloadTimer > 0.0f)
+	{
+		// Troca no meio da recarga cancela: as balas não entram no pente.
+		inv.reloadTimer = 0.0f;
+		scene.events().show("RECARGA CANCELADA");
+	}
+	inv.pendingSlot = slot;
+	inv.switchTimer = WeaponInventory::switchTime();
+}
+
 void WeaponSystem::update(Scene& scene, const Input& input, float dt, const std::map<int, WeaponDef>& weapons)
 {
 	WeaponInventory* inv = scene.weapons.get(scene.player);
@@ -87,13 +109,25 @@ void WeaponSystem::update(Scene& scene, const Input& input, float dt, const std:
 	inv->cooldown -= dt;
 	inv->flashTimer -= dt;
 
-	// Troca de arma
-	if (input.weaponSlot > 0 && input.weaponSlot < WeaponInventory::SLOTS && inv->owned[input.weaponSlot]
-		&& input.weaponSlot != inv->current && weapons.find(input.weaponSlot) != weapons.end())
+	if (input.weaponSlot > 0 && weapons.find(input.weaponSlot) != weapons.end())
+		requestSwitch(scene, *inv, input.weaponSlot);
+
+	// Troca animada: na metade a arma de baixo vira a nova; até o fim não atira nem recarrega.
+	if (inv->switchTimer > 0.0f)
 	{
-		inv->current = input.weaponSlot;
-		inv->reloadTimer = 0.0f;
-		inv->cooldown = SWITCH_DELAY;
+		float half = WeaponInventory::switchTime() * 0.5f;
+		bool wasLowering = inv->switchTimer > half;
+		inv->switchTimer -= dt;
+		if (wasLowering && inv->switchTimer <= half)
+			inv->current = inv->pendingSlot;
+		if (inv->switchTimer <= 0.0f)
+		{
+			inv->switchTimer = 0.0f;
+			inv->current = inv->pendingSlot;
+		}
+		if (!input.mouseDown)
+			inv->triggerReady = true;
+		return;
 	}
 
 	std::map<int, WeaponDef>::const_iterator it = weapons.find(inv->current);
@@ -147,5 +181,5 @@ void WeaponSystem::update(Scene& scene, const Input& input, float dt, const std:
 	inv->flashTimer = FLASH_TIME;
 	if (!def.automatic)
 		inv->triggerReady = false;
-	shoot(scene, *transform, *camera, def);
+	shoot(scene, *transform, *camera, def, Combat::currentSpread(def.spreadStill, def.spreadMoving, inv->moveBlend));
 }

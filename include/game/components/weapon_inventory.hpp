@@ -12,11 +12,19 @@ struct WeaponInventory
 	float cooldown;			// tempo até poder atirar de novo
 	float reloadTimer;		// > 0 enquanto recarrega
 	float flashTimer;		// > 0 logo depois do tiro (quadro de clarão/recuo)
-	float bobTime;			// balanço da arma ao andar
+	float reloadTotal;		// duração da recarga em andamento (para escolher o quadro)
+	float bobTime;			// fase do balanço (só avança andando)
+	float moveBlend;		// 0 parado -> 1 andando; sobe rápido e desce devagar (balanço e dispersão)
+	float switchTimer;		// > 0 durante a troca: primeira metade desce a arma, segunda sobe a nova
+	int pendingSlot;		// arma que entra na metade da troca
 	bool triggerReady;		// arma "semi" só atira de novo depois de soltar o botão
 
+	// Duração total da animação de troca (desce + sobe), em segundos.
+	static float switchTime() { return 0.4f; }
+
 	WeaponInventory()
-		: current(0), cooldown(0.0f), reloadTimer(0.0f), flashTimer(0.0f), bobTime(0.0f), triggerReady(true)
+		: current(0), cooldown(0.0f), reloadTimer(0.0f), flashTimer(0.0f), reloadTotal(0.0f), bobTime(0.0f),
+		  moveBlend(0.0f), switchTimer(0.0f), pendingSlot(0), triggerReady(true)
 	{
 		for (int i = 0; i < SLOTS; ++i)
 		{

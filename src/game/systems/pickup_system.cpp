@@ -1,5 +1,6 @@
 #include "game/systems/pickup_system.hpp"
 #include "game/scene.hpp"
+#include "game/systems/weapon_system.hpp"
 
 #include <sstream>
 
@@ -77,8 +78,10 @@ namespace
 			{
 				inventory->owned[slot] = true;
 				inventory->clip[slot] = it->second.magazine;
-				inventory->current = slot;
-				inventory->reloadTimer = 0.0f;
+				if (inventory->current == 0)
+					inventory->current = slot;
+				else
+					WeaponSystem::requestSwitch(scene, *inventory, slot);	// guarda a atual e saca a nova
 				scene.events().show("PEGOU " + upper(it->second.name));
 			}
 		}

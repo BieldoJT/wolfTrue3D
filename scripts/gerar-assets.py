@@ -2,7 +2,7 @@
 """Gera as texturas e sprites do jogo em pixel art (quadros de 64x64).
 
 Fase 2: portas, saída e itens. Fase 3: folhas de inimigos (512x64, 8 quadros),
-armas em primeira pessoa (256x64, 4 quadros), item da metralhadora e o modelo
+armas em primeira pessoa (512x64, 8 quadros), item da metralhadora e o modelo
 de folha para quem for desenhar um inimigo novo.
 
 Python puro (zlib + struct), sem dependências. Rode da raiz do projeto:
@@ -525,62 +525,98 @@ def make_enemy_template():
     img.save("modelo_inimigo.png", alpha=True)
 
 
+# Quadros das folhas de arma (512x64): parada, tiro, recuo e 5 quadros de recarga.
+# A ponta do cano fica na linha 20 do quadro nas duas armas (o jogo alinha por ela).
+WEAPON_FRAMES = 8
+
+
 def pistol_frame(img, ox, f):
-    """Pistola na mão, vista em primeira pessoa (quadros: parada, tiro, recuo, recarga)."""
+    """Pistola na mão, vista em primeira pessoa.
+
+    Recarga: inclina -> pente cai -> a outra mão traz o pente novo -> puxa o ferrolho -> pronta.
+    """
     skin = (214, 168, 128)
+    skin2 = (196, 150, 112)
     sleeve = (88, 104, 58)
     steel = (70, 72, 80)
     dark = (35, 36, 42)
     light = (130, 134, 145)
-    up = {0: 0, 1: 0, 2: -3, 3: 6}[f]
-    tilt = 6 if f == 3 else 0
+    # deslocamento vertical (para cima = negativo) e inclinação lateral por quadro
+    up = {0: 0, 1: 0, 2: -3, 3: 4, 4: 6, 5: 6, 6: 5, 7: 2}[f]
+    tilt = {3: 5, 4: 7, 5: 7, 6: 4, 7: 1}.get(f, 0)
+    x = ox + tilt
+    slide_back = 4 if f == 6 else 0
     # manga e mão
-    img.rect(ox + 24 + tilt, 52 + up, ox + 40 + tilt, 63, sleeve)
-    img.rect(ox + 26 + tilt, 40 + up, ox + 38 + tilt, 53 + up, skin)
-    img.rect(ox + 24 + tilt, 44 + up, ox + 26 + tilt, 50 + up, skin)
-    # arma
-    img.rect(ox + 28 + tilt, 22 + up, ox + 36 + tilt, 42 + up, steel)
-    img.rect(ox + 28 + tilt, 22 + up, ox + 29 + tilt, 42 + up, light)
-    img.rect(ox + 35 + tilt, 22 + up, ox + 36 + tilt, 42 + up, dark)
-    img.rect(ox + 30 + tilt, 20 + up, ox + 34 + tilt, 22 + up, dark)
-    img.rect(ox + 31 + tilt, 18 + up, ox + 33 + tilt, 19 + up, light)
-    if f == 3:  # pente fora
-        img.rect(ox + 22, 55, ox + 26, 63, dark)
+    img.rect(x + 24, 52 + up, x + 40, 63, sleeve)
+    img.rect(x + 26, 40 + up, x + 38, 53 + up, skin)
+    img.rect(x + 24, 44 + up, x + 26, 50 + up, skin)
+    # ferrolho (parte de cima) e corpo
+    top = 20 + up + slide_back
+    img.rect(x + 28, top, x + 36, 42 + up, steel)
+    img.rect(x + 28, top, x + 29, 42 + up, light)
+    img.rect(x + 35, top, x + 36, 42 + up, dark)
+    img.rect(x + 30, top - 2, x + 34, top, dark)
+    img.rect(x + 31, top - 4, x + 33, top - 3, light)
+    if f == 4:  # pente caindo
+        img.rect(ox + 20, 56, ox + 24, 63, dark)
+        img.rect(ox + 20, 56, ox + 20, 63, light)
+    if f == 5:  # a outra mão traz o pente novo por baixo
+        img.rect(ox + 12, 50, ox + 24, 63, skin2)
+        img.rect(ox + 22, 46, ox + 26, 56, dark)
+        img.rect(ox + 22, 46, ox + 22, 56, light)
+    if f == 6:  # puxa o ferrolho: a outra mão por cima
+        img.rect(x + 22, top - 1, x + 40, top + 6, skin2)
+        img.rect(x + 22, top + 6, x + 40, top + 7, (150, 110, 80))
     if f == 1:
-        flash(img, ox + 32, 12, 9, (255, 255, 230), (255, 190, 60))
+        flash(img, ox + 32, 11, 9, (255, 255, 230), (255, 190, 60))
 
 
 def smg_frame(img, ox, f):
-    """Metralhadora na mão, vista em primeira pessoa."""
+    """Metralhadora na mão, vista em primeira pessoa.
+
+    Recarga: inclina para a esquerda -> pente sai pela direita -> pente novo entra -> puxa a alavanca -> solta.
+    """
     skin = (214, 168, 128)
+    skin2 = (196, 150, 112)
     sleeve = (88, 104, 58)
     steel = (55, 58, 64)
     dark = (28, 30, 34)
     light = (115, 120, 130)
     wood = (110, 72, 40)
-    up = {0: 0, 1: 0, 2: -4, 3: 7}[f]
-    tilt = 7 if f == 3 else 0
-    img.rect(ox + 20 + tilt, 52 + up, ox + 44 + tilt, 63, sleeve)
-    img.rect(ox + 23 + tilt, 44 + up, ox + 41 + tilt, 54 + up, skin)
-    img.rect(ox + 22 + tilt, 30 + up, ox + 42 + tilt, 46 + up, steel)
-    img.rect(ox + 22 + tilt, 30 + up, ox + 23 + tilt, 46 + up, light)
-    img.rect(ox + 41 + tilt, 30 + up, ox + 42 + tilt, 46 + up, dark)
-    img.rect(ox + 27 + tilt, 14 + up, ox + 37 + tilt, 30 + up, dark)
+    up = {0: 0, 1: 0, 2: -4, 3: 2, 4: 3, 5: 3, 6: 2, 7: 1}[f] + 10
+    tilt = {3: -6, 4: -8, 5: -8, 6: -5, 7: -1}.get(f, 0)
+    x = ox + tilt
+    img.rect(x + 20, 52 + up, x + 44, 63, sleeve)
+    img.rect(x + 23, 44 + up, x + 41, 54 + up, skin)
+    img.rect(x + 22, 30 + up, x + 42, 46 + up, steel)
+    img.rect(x + 22, 30 + up, x + 23, 46 + up, light)
+    img.rect(x + 41, 30 + up, x + 42, 46 + up, dark)
+    img.rect(x + 27, 14 + up, x + 37, 30 + up, dark)
     for y in range(16 + up, 29 + up, 3):
-        img.rect(ox + 28 + tilt, y, ox + 36 + tilt, y, steel)
-    img.rect(ox + 30 + tilt, 10 + up, ox + 34 + tilt, 14 + up, steel)
-    img.rect(ox + 18 + tilt, 46 + up, ox + 22 + tilt, 58 + up, wood)
-    if f != 3:  # pente
-        img.rect(ox + 44, 36 + up, ox + 48, 50 + up, dark)
-    else:
-        img.rect(ox + 46, 56, ox + 50, 63, dark)
+        img.rect(x + 28, y, x + 36, y, steel)
+    img.rect(x + 30, 10 + up, x + 34, 14 + up, steel)
+    img.rect(x + 18, 46 + up, x + 22, 58 + up, wood)
+    if f in (0, 1, 2, 3, 7):  # pente no lugar
+        img.rect(x + 43, 36 + up, x + 47, 50 + up, dark)
+    if f == 4:  # pente saindo pela direita
+        img.rect(ox + 48, 46, ox + 53, 60, dark)
+        img.rect(ox + 48, 46, ox + 48, 60, light)
+    if f == 5:  # pente novo entrando, com a outra mão
+        img.rect(x + 43, 38 + up, x + 47, 52 + up, dark)
+        img.rect(x + 43, 38 + up, x + 43, 52 + up, light)
+        img.rect(x + 45, 50, x + 57, 63, skin2)
+        img.rect(x + 45, 50, x + 57, 50, (230, 190, 150))
+    if f == 6:  # puxa a alavanca de armar
+        img.rect(x + 42, 26 + up, x + 50, 28 + up, light)
+        img.rect(x + 48, 22 + up, x + 58, 32 + up, skin2)
+        img.rect(x + 43, 36 + up, x + 47, 50 + up, dark)
     if f == 1:
-        flash(img, ox + 32, 6, 9, (255, 255, 230), (255, 190, 60))
+        flash(img, ox + 32, 6 + 10, 9, (255, 255, 230), (255, 190, 60))
 
 
 def weapon_sheet(draw_frame, name):
-    img = Image(width=64 * 4, height=SIZE)
-    for f in range(4):
+    img = Image(width=64 * WEAPON_FRAMES, height=SIZE)
+    for f in range(WEAPON_FRAMES):
         draw_frame(img, f * 64, f)
         outline(img, f * 64 + 1, 1, f * 64 + 62, 62, (15, 15, 18))
     img.save(name, alpha=True)

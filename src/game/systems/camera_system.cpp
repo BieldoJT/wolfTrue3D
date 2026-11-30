@@ -6,6 +6,12 @@
 #include <glm/glm.hpp>
 #include <glm/gtc/matrix_transform.hpp>
 
+namespace
+{
+	const float MOVE_BLEND_UP = 6.0f;		// ~0,17 s para "andando" por completo
+	const float MOVE_BLEND_DOWN = 1.4f;		// ~0,7 s para estabilizar depois de parar
+}
+
 CameraSystem::CameraSystem()
 	: ignoreFirstMouse(true)
 {}
@@ -56,10 +62,23 @@ void CameraSystem::update(Scene& scene, const Input& input, float dt)
 	if (input.moveLeft)
 		delta -= right * distance;
 
-	// Balanço da arma ao andar.
+	// Balanço e dispersão da arma: moveBlend sobe rápido ao andar e desce devagar ao parar,
+	// então a arma volta ao centro (e a mira fecha) aos poucos, como quem ganha estabilidade.
 	if (WeaponInventory* weapons = scene.weapons.get(scene.player))
-		if (delta.x != 0.0f || delta.z != 0.0f)
+	{
+		bool walking = delta.x != 0.0f || delta.z != 0.0f;
+		if (walking)
+		{
 			weapons->bobTime += dt;
+			weapons->moveBlend += MOVE_BLEND_UP * dt;
+		}
+		else
+			weapons->moveBlend -= MOVE_BLEND_DOWN * dt;
+		if (weapons->moveBlend > 1.0f)
+			weapons->moveBlend = 1.0f;
+		if (weapons->moveBlend < 0.0f)
+			weapons->moveBlend = 0.0f;
+	}
 
 	const Collider* collider = scene.colliders.get(scene.player);
 	if (!collider)

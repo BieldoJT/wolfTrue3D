@@ -1,10 +1,12 @@
 #include "app/app.hpp"
+#include "game/combat.hpp"
 #include "map/map_data.hpp"
 #include "map/map_parser.hpp"
 #include "map/map_validator.hpp"
 
 #include <SDL.h>
 #include <glad/glad.h>
+#include <cmath>
 #include <cstdlib>
 #include <ctime>
 #include <iostream>
@@ -115,6 +117,10 @@ bool App::loadLevel(const std::string& mapPath, const PlayerLoadout& loadout)
 	carried.weapons.cooldown = 0.0f;
 	carried.weapons.flashTimer = 0.0f;
 	carried.weapons.triggerReady = false;
+	if (carried.weapons.switchTimer > 0.0f)
+		carried.weapons.current = carried.weapons.pendingSlot;
+	carried.weapons.switchTimer = 0.0f;
+	carried.weapons.moveBlend = 0.0f;
 	this->levelStart = carried;
 
 	this->scene.clear();
@@ -191,7 +197,17 @@ void App::drawHud()
 	std::map<int, WeaponDef>::const_iterator it = this->weaponDefs.find(weapons->current);
 	if (it != this->weaponDefs.end())
 		weaponName = upper(it->second.name);
-	this->hud.draw(this->window, *health, *stats, *weapons, weaponName, this->scene.events());
+	// Dispersão atual em graus -> pixels na tela (mesma projeção da câmera).
+	float gap = 0.0f;
+	const Camera* camera = this->scene.cameras.get(this->scene.player);
+	if (it != this->weaponDefs.end() && camera)
+	{
+		float spread = Combat::currentSpread(it->second.spreadStill, it->second.spreadMoving, weapons->moveBlend);
+		float focal = 0.5f * static_cast<float>(this->window.height())
+			/ std::tan(glm::radians(camera->fovDegrees) * 0.5f);
+		gap = std::tan(glm::radians(spread)) * focal;
+	}
+	this->hud.draw(this->window, *health, *stats, *weapons, weaponName, gap, this->scene.events());
 }
 
 void App::run()

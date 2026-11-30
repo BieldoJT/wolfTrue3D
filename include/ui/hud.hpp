@@ -13,9 +13,9 @@ struct WeaponInventory;
 class Hud
 {
 	public:
-		// weaponName vazio = sem arma.
+		// weaponName vazio = sem arma. crosshairGap: afastamento da mira em pixels (dispersão atual).
 		void draw(Window& window, const Health& health, const PlayerStats& stats, const WeaponInventory& weapons,
-			const std::string& weaponName, const GameEvents& events);
+			const std::string& weaponName, float crosshairGap, const GameEvents& events);
 		void drawGameOver(Window& window);
 		void drawDeath(Window& window);
 };
