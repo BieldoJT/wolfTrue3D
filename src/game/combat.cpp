@@ -74,6 +74,24 @@ namespace Combat
 		health->hurtTimer = 0.4f;
 	}
 
+	glm::vec3 spreadDirection(glm::vec3 dir, float degrees)
+	{
+		if (degrees <= 0.0f)
+			return dir;
+		// Base ortonormal em volta de dir.
+		glm::vec3 helper = std::fabs(dir.y) < 0.9f ? glm::vec3(0.0f, 1.0f, 0.0f) : glm::vec3(1.0f, 0.0f, 0.0f);
+		glm::vec3 right = glm::normalize(glm::cross(dir, helper));
+		glm::vec3 up = glm::cross(right, dir);
+		float radius = std::tan(glm::radians(degrees)) * std::sqrt(random01());
+		float angle = random01() * 6.2831853f;
+		return glm::normalize(dir + right * (std::cos(angle) * radius) + up * (std::sin(angle) * radius));
+	}
+
+	float currentSpread(float still, float moving, float moveBlend)
+	{
+		return still + (moving - still) * moveBlend;
+	}
+
 	int randomRange(int min, int max)
 	{
 		if (max <= min)

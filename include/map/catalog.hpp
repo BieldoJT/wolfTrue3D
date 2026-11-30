@@ -38,12 +38,12 @@ struct ItemDef
 bool readItemCatalog(const std::string& path, std::map<char, ItemDef>& out, std::vector<MapMessage>& messages);
 
 // Arma de data/weapons.txt:
-// "slot nome textura dano_min dano_max cadência pente recarga alcance modo".
+// "slot nome textura dano_min dano_max cadência pente recarga alcance modo [dispersão_parado dispersão_andando]".
 struct WeaponDef
 {
 	int slot;			// 1-9, tecla para trocar
 	std::string name;
-	int textureId;		// folha 256x64 com 4 quadros: parada, tiro, recuo, recarga
+	int textureId;		// folha 512x64 com 8 quadros: parada, tiro, recuo, recarga 1-5
 	int damageMin;
 	int damageMax;
 	float fireRate;		// tiros por segundo
@@ -51,6 +51,8 @@ struct WeaponDef
 	float reloadTime;	// segundos
 	float range;		// células
 	bool automatic;		// "auto": segurar o botão atira sem parar; "semi": um tiro por clique
+	float spreadStill;	// dispersão em graus parado (opcional, padrão 0.5)
+	float spreadMoving;	// dispersão em graus andando (opcional, padrão 4)
 
 	WeaponDef();
 };

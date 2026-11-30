@@ -30,7 +30,7 @@ namespace
 }
 
 void Hud::draw(Window& window, const Health& health, const PlayerStats& stats, const WeaponInventory& weapons,
-	const std::string& weaponName, const GameEvents& events)
+	const std::string& weaponName, float crosshairGap, const GameEvents& events)
 {
 	int w = window.width();
 	int h = window.height();
@@ -49,9 +49,16 @@ void Hud::draw(Window& window, const Health& health, const PlayerStats& stats, c
 		PixelText::rect(w - b, 0, b, h, red, 0.0f, 0.0f, h);
 	}
 
-	// mira
-	PixelText::rect(w / 2 - s / 2, h / 2 - 3 * s, s, 6 * s, 1.0f, 1.0f, 1.0f, h);
-	PixelText::rect(w / 2 - 3 * s, h / 2 - s / 2, 6 * s, s, 1.0f, 1.0f, 1.0f, h);
+	// mira dinâmica: 4 traços que se afastam com a dispersão (o "cone" onde a bala pode cair)
+	int gap = static_cast<int>(crosshairGap) + s;
+	int len = 4 * s;
+	int cx = w / 2;
+	int cy = h / 2;
+	PixelText::rect(cx - s / 2, cy - gap - len, s, len, 1.0f, 1.0f, 1.0f, h);
+	PixelText::rect(cx - s / 2, cy + gap, s, len, 1.0f, 1.0f, 1.0f, h);
+	PixelText::rect(cx - gap - len, cy - s / 2, len, s, 1.0f, 1.0f, 1.0f, h);
+	PixelText::rect(cx + gap, cy - s / 2, len, s, 1.0f, 1.0f, 1.0f, h);
+	PixelText::rect(cx - s / 2, cy - s / 2, s, s, 1.0f, 1.0f, 1.0f, h);
 
 	// barra inferior
 	int barH = 13 * s;

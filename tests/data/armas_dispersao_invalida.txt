@@ -1,0 +1,2 @@
+// dispersão andando menor que parado: deve dar erro
+1 pistola 13 8 14 3 8 1.2 20 semi 3 1

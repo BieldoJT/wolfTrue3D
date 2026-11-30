@@ -14,15 +14,29 @@
 
 namespace
 {
-	// Quadros da folha de arma (256x64): parada, tiro, recuo, recarga.
+	// Quadros da folha de arma (512x64): parada, tiro, recuo, recarga 1-5.
 	enum WeaponFrame
 	{
 		WeaponIdle,
 		WeaponFire,
 		WeaponRecoil,
-		WeaponReload,
-		WeaponFrameCount
+		WeaponReloadFirst,
+		WeaponReloadFrames = 5,
+		WeaponFrameCount = 8
 	};
+
+	const float VIEWMODEL_SIZE = 0.7f;		// lado do quadro da arma, em fração da altura da tela
+	const float MUZZLE_ROW = 20.0f / 64.0f;	// ponta do cano nos desenhos: linha 20 de 64 do quadro
+	const float MUZZLE_HEIGHT = 0.40f;		// ponta do cano a 40% da altura (a mira fica em 50%)
+
+	float smooth(float t)
+	{
+		if (t < 0.0f)
+			t = 0.0f;
+		if (t > 1.0f)
+			t = 1.0f;
+		return t * t * (3.0f - 2.0f * t);
+	}
 
 	void setFrame(Shader& shader, int frame, int frameCount)
 	{
@@ -130,17 +144,36 @@ void RenderSystem::drawViewModel(Scene& scene, Window& window, Shader& shader, T
 
 	float w = static_cast<float>(window.width());
 	float h = static_cast<float>(window.height());
-	// Mesma altura da barra do HUD (13 * escala), para a arma apoiar em cima dela.
-	float hudBar = 13.0f * static_cast<float>(std::max(2, window.height() / 200));
-	float size = h * 0.75f;
-	float x = w * 0.5f + std::sin(inventory->bobTime * 7.0f) * size * 0.04f;
-	float y = hudBar + size * 0.5f - size * 0.06f - std::fabs(std::cos(inventory->bobTime * 7.0f)) * size * 0.03f;
+	float size = h * VIEWMODEL_SIZE;
+	// Parada: ponta do cano um pouco abaixo da mira, para não cobrir o alvo.
+	float x = w * 0.5f;
+	float y = h * MUZZLE_HEIGHT - size * (0.5f - MUZZLE_ROW);
+
+	// Balanço ao andar; ao parar, moveBlend cai devagar e a arma volta ao centro com suavidade.
+	float sway = smooth(inventory->moveBlend);
+	x += std::sin(inventory->bobTime * 7.0f) * size * 0.04f * sway;
+	y -= std::fabs(std::cos(inventory->bobTime * 7.0f)) * size * 0.03f * sway;
 
 	int frame = WeaponIdle;
-	if (inventory->reloadTimer > 0.0f)
+	if (inventory->switchTimer > 0.0f)
 	{
-		frame = WeaponReload;
-		y -= size * 0.22f;
+		// Troca: a arma atual desce (1ª metade) e a nova sobe (2ª metade).
+		float half = WeaponInventory::switchTime() * 0.5f;
+		float down = inventory->switchTimer > half
+			? 1.0f - (inventory->switchTimer - half) / half
+			: inventory->switchTimer / half;
+		y -= size * 0.75f * smooth(down);
+	}
+	else if (inventory->reloadTimer > 0.0f && inventory->reloadTotal > 0.0f)
+	{
+		// Recarga: 5 quadros próprios de cada arma, divididos pelo tempo de recarga. A arma sobe um pouco
+		// (e volta no fim) para o pente e as mãos, que ficam na parte de baixo do desenho, aparecerem.
+		float t = 1.0f - inventory->reloadTimer / inventory->reloadTotal;
+		int step = static_cast<int>(t * WeaponReloadFrames);
+		if (step > WeaponReloadFrames - 1)
+			step = WeaponReloadFrames - 1;
+		frame = WeaponReloadFirst + step;
+		y += std::sin(t * 3.14159265f) * size * 0.18f;
 	}
 	else if (inventory->flashTimer > 0.06f)
 		frame = WeaponFire;

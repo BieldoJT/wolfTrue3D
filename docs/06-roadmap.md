@@ -35,13 +35,25 @@ Marque `[x]` ao concluir. Cada fase deve terminar jogável/testável. Não adian
 - [x] IA simples: patrulhar, ver o jogador, perseguir, atirar
 - [x] Catálogos `enemies`, `items`, `weapons` (e migração para ECS por tipo)
 
-## Fase 4 — Formato v1 de mapa
+## Fase 4 — Tiro tático (base para multiplayer)
+
+Trocar o tiro "acerta onde a mira aponta" por um modelo de **bala com direção**, no estilo Counter-Strike/Valorant: a arma tem dispersão e recuo próprios, a precisão depende do que o jogador está fazendo, e cada tiro vira um comando que pode ser repetido igual em outra máquina (pré-requisito para multiplayer).
+
+- [x] Imprecisão ao andar com mira dinâmica (a mira abre ao andar e fecha ao parar; dispersão por arma no `weapons.txt`)
+- [ ] Tiro como comando com direção (origem, direção, instante, arma), separado da entrada, pronto para ir pela rede
+- [ ] Dispersão determinística por semente do tiro (cliente e servidor calculam o mesmo desvio)
+- [ ] Padrão de recuo por arma (spray) e recuperação; primeiro tiro preciso
+- [ ] Imprecisão também ao atirar em sequência e ao pular/agachar/cair (quando existirem)
+- [ ] Registro de acerto preparado para servidor autoritativo (histórico de posições para compensar latência)
+- [ ] Parâmetros de recuo e recuperação no `weapons.txt`
+
+## Fase 5 — Formato v1 de mapa
 
 - [ ] Lista de objetos no mapa (inimigos, itens, portas, saída)
 - [ ] Versionamento e migração de mapas v0
 - [ ] Fechar o formato e atualizar [03](03-formato-de-mapas.md)
 
-## Fase 5 — Editor
+## Fase 6 — Editor
 
 - [ ] Decidir tecnologia do editor ([04](04-editor.md))
 - [ ] Grade 2D com pincel e paleta de texturas
@@ -49,7 +61,7 @@ Marque `[x]` ao concluir. Cada fase deve terminar jogável/testável. Não adian
 - [ ] Salvar/abrir, validar, desfazer
 - [ ] Botão "Testar" no jogo
 
-## Fase 6 — Polimento e criação
+## Fase 7 — Polimento e criação
 
 - [ ] Menu de seleção de mapas
 - [ ] Sons básicos
@@ -62,4 +74,4 @@ Pacotes de mundo compartilháveis, modelos 3D e sons importáveis, edição in-g
 
 ## Ordem sugerida
 
-A Fase 1 destrava tudo (formato + parser compartilhado). Combate (3) e editor (5) dependem do formato v1 (4): se quiser o editor cedo, faça 1 → 4 → 5 e deixe o combate para depois.
+A Fase 1 destrava tudo (formato + parser compartilhado). O tiro tático (4) vem logo depois do combate (3), enquanto ele está fresco, e prepara a base do multiplayer. O editor (6) depende do formato v1 (5).
