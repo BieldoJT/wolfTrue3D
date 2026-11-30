@@ -13,6 +13,7 @@ Documentação detalhada em `docs/`. Leia o que for relevante à tarefa:
 | [docs/05-assets.md](docs/05-assets.md) | Texturas, sprites, sons, catálogos |
 | [docs/06-roadmap.md](docs/06-roadmap.md) | Saber o que fazer a seguir e em que ordem |
 | [docs/07-convencoes.md](docs/07-convencoes.md) | Estilo de código, commits, branches |
+| [docs/08-criando-mundos.md](docs/08-criando-mundos.md) | Guia para criadores (sem programar); atualize quando mudar o editor, os catálogos ou o validador |
 
 ## Comandos
 

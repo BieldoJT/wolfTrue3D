@@ -62,12 +62,12 @@ Trocar o tiro "acerta onde a mira aponta" por um modelo de **bala com direção*
 - [x] Salvar/abrir, validar, desfazer
 - [x] Botão "Testar" no jogo
 
-## Fase 7 — Polimento e criação
+## Fase 7 — Polimento e criação (feito)
 
 - [x] Menu de seleção de mapas (`./wolf` sem argumento, botão MAPAS das opções e tecla M nas telas de fim e de morte)
 - [x] Sons básicos (catálogo `data/sounds.txt` por evento com sobrescrita por arma/inimigo/item, som posicional, volume nas opções)
 - [x] Importar texturas próprias pelo editor (IMPORTAR lista `images/`; arrastar copia e registra no `data/textures.txt`)
-- [ ] Documentação para criadores (como fazer seu mundo)
+- [x] Documentação para criadores (como fazer seu mundo): [08](08-criando-mundos.md) e o `README.md`
 
 ## Depois (backlog)
 
