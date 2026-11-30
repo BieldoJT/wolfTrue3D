@@ -47,7 +47,7 @@ K chave 9 key 1
 ```
 
 - **slot**: 1–9, a tecla que seleciona a arma. O jogo começa com a arma do menor slot.
-- **textura**: folha **512×64 com 8 quadros** — parada, tiro (clarão), recuo, **recarga 1–5** — desenhada na parte de baixo do quadro (a mão sai da borda inferior), com a **ponta do cano na linha 20** (o jogo alinha a arma por ela). Os 5 quadros de recarga dividem igualmente o tempo de `recarga`; cada arma conta a sua história (a pistola solta o pente e puxa o ferrolho, a metralhadora troca o pente lateral e puxa a alavanca).
+- **textura**: folha **512×64 com 8 quadros** — parada, tiro (clarão), recuo, **recarga 1–5** — desenhada **em 3/4 para a mão direita**: a mão e a manga saem do canto de baixo à direita e o cano aponta para cima e para a esquerda, com a **ponta do cano no ponto (48, 24) de um quadro de 128** (coluna 37,5% e linha 18,75%; o jogo alinha a arma por ela). Para quem joga com a arma na esquerda o jogo espelha o desenho, então não desenhe versões espelhadas. Os 5 quadros de recarga dividem igualmente o tempo de `recarga`; cada arma conta a sua história (a pistola solta o pente e puxa o ferrolho, a metralhadora troca o pente lateral e puxa a alavanca).
 - **dispersão** (opcional): meio-ângulo do cone, em graus, parado e andando (padrão 0,5 e 4). A mira do HUD abre e fecha conforme ela.
 - **dispersão por tiro** (opcional, só junto com a dispersão): graus somados a cada tiro seguido, teto dessa soma em graus e recuperação em graus/s depois de 0,15 s sem atirar (padrão 1, 4 e 6). Rajada longa abre a mira; o primeiro tiro é sempre o mais preciso.
 - **cadência** em tiros/s, **recarga** em segundos, **alcance** em células; **modo** `semi` (um tiro por clique) ou `auto`.

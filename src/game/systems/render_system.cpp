@@ -26,8 +26,12 @@ namespace
 	};
 
 	const float VIEWMODEL_SIZE = 0.7f;		// lado do quadro da arma, em fração da altura da tela
-	const float MUZZLE_ROW = 20.0f / 64.0f;	// ponta do cano nos desenhos: linha 20 de 64 do quadro
+	// Ponta do cano nos desenhos (fração do quadro, a partir do canto de cima à esquerda). As armas são
+	// desenhadas em 3/4 para a mão direita: o cano aponta para cima e para a esquerda, rumo à mira.
+	const float MUZZLE_COL = 48.0f / 128.0f;
+	const float MUZZLE_ROW = 24.0f / 128.0f;
 	const float MUZZLE_HEIGHT = 0.40f;		// ponta do cano a 40% da altura (a mira fica em 50%)
+	const float MUZZLE_SIDE = 0.07f;		// e deslocada para o lado da mão, em fração da altura
 
 	float smooth(float t)
 	{
@@ -52,7 +56,7 @@ RenderSystem::RenderSystem()
 {}
 
 void RenderSystem::draw(Scene& scene, Window& window, Shader& shader, TextureCatalog& textures,
-	const std::map<int, WeaponDef>& weapons)
+	const std::map<int, WeaponDef>& weapons, bool leftHanded)
 {
 	// O tamanho da janela pode mudar (menu de opções, redimensionar): refaz o viewport todo quadro.
 	glViewport(0, 0, window.width(), window.height());
@@ -127,11 +131,11 @@ void RenderSystem::draw(Scene& scene, Window& window, Shader& shader, TextureCat
 		renderer.mesh->draw();
 	}
 
-	this->drawViewModel(scene, window, shader, textures, weapons);
+	this->drawViewModel(scene, window, shader, textures, weapons, leftHanded);
 }
 
 void RenderSystem::drawViewModel(Scene& scene, Window& window, Shader& shader, TextureCatalog& textures,
-	const std::map<int, WeaponDef>& weapons)
+	const std::map<int, WeaponDef>& weapons, bool leftHanded)
 {
 	const WeaponInventory* inventory = scene.weapons.get(scene.player);
 	if (!inventory || inventory->current == 0)
@@ -146,8 +150,9 @@ void RenderSystem::drawViewModel(Scene& scene, Window& window, Shader& shader, T
 	float w = static_cast<float>(window.width());
 	float h = static_cast<float>(window.height());
 	float size = h * VIEWMODEL_SIZE;
-	// Parada: ponta do cano um pouco abaixo da mira, para não cobrir o alvo.
-	float x = w * 0.5f;
+	// Parada: ponta do cano um pouco abaixo e ao lado da mira, para não cobrir o alvo. As contas são
+	// feitas para a mão direita; na esquerda o resultado é espelhado no fim.
+	float x = w * 0.5f + h * MUZZLE_SIDE + size * (0.5f - MUZZLE_COL);
 	float y = h * MUZZLE_HEIGHT - size * (0.5f - MUZZLE_ROW);
 
 	// Balanço ao andar; ao parar, moveBlend cai devagar e a arma volta ao centro com suavidade.
@@ -167,25 +172,33 @@ void RenderSystem::drawViewModel(Scene& scene, Window& window, Shader& shader, T
 	}
 	else if (inventory->reloadTimer > 0.0f && inventory->reloadTotal > 0.0f)
 	{
-		// Recarga: 5 quadros próprios de cada arma, divididos pelo tempo de recarga. A arma sobe um pouco
-		// (e volta no fim) para o pente e as mãos, que ficam na parte de baixo do desenho, aparecerem.
+		// Recarga: quadros próprios de cada arma, divididos pelo tempo de recarga. O movimento (inclinar,
+		// erguer a arma para o pente aparecer) já está no desenho.
 		float t = 1.0f - inventory->reloadTimer / inventory->reloadTotal;
 		int step = static_cast<int>(t * WeaponReloadFrames);
 		if (step > WeaponReloadFrames - 1)
 			step = WeaponReloadFrames - 1;
 		frame = WeaponReloadFirst + step;
-		y += std::sin(t * 3.14159265f) * size * 0.18f;
 	}
 	else if (inventory->flashTimer > 0.06f)
 		frame = WeaponFire;
 	else if (inventory->flashTimer > 0.0f)
 		frame = WeaponRecoil;
 
+	// Mão esquerda: espelha a posição em torno do centro da tela e o desenho (escala X negativa; não há
+	// descarte de faces, então o quad invertido aparece normalmente).
+	float scaleX = size;
+	if (leftHanded)
+	{
+		x = w - x;
+		scaleX = -size;
+	}
+
 	glDisable(GL_DEPTH_TEST);
 	shader.setMat4("projection", glm::ortho(0.0f, w, 0.0f, h, -1.0f, 1.0f));
 	shader.setMat4("view", glm::mat4(1.0f));
 	glm::mat4 model = glm::translate(glm::mat4(1.0f), glm::vec3(x, y, 0.0f));
-	model = glm::scale(model, glm::vec3(size, size, 1.0f));
+	model = glm::scale(model, glm::vec3(scaleX, size, 1.0f));
 	shader.setMat4("model", model);
 	setFrame(shader, frame, WeaponFrameCount);
 	shader.setBool("clampToRect", true);

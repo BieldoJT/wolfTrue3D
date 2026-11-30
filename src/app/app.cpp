@@ -267,7 +267,8 @@ void App::run()
 			continue;
 		}
 
-		this->renderSystem.draw(this->scene, this->window, this->shader, this->textures, this->weaponDefs);
+		this->renderSystem.draw(this->scene, this->window, this->shader, this->textures, this->weaponDefs,
+			this->settings.weaponHand == HandLeft);
 		this->drawHud();
 		this->drawMenu();
 		this->window.swap();

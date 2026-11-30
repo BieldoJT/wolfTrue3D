@@ -9,8 +9,8 @@
 class Input;
 struct Settings;
 
-// Menu de opções (Ctrl): sensibilidade do mouse, resolução e modo de tela.
-// Sensibilidade vale na hora; resolução e modo só ao APLICAR.
+// Menu de opções (Ctrl): sensibilidade do mouse, resolução, modo de tela e lado da arma.
+// Sensibilidade e lado da arma valem na hora; resolução e modo só ao APLICAR.
 // Desenhado com PixelText (scissor + glClear), sem shader nem fonte externa.
 class OptionsMenu
 {
@@ -37,6 +37,7 @@ class OptionsMenu
 			RowSensitivity,
 			RowResolution,
 			RowMode,
+			RowHand,
 			RowButtons,
 			RowCount
 		};
