@@ -23,8 +23,6 @@ namespace Combat
 	float rayCylinder(glm::vec3 origin, glm::vec3 dir, glm::vec2 center, float radius, float bottom, float top);
 	// Tira vida (marca hurtTimer). Quem cuida de morte/dor é o sistema do dono.
 	void damage(Scene& scene, EntityId target, int amount);
-	// Desvia dir aleatoriamente dentro de um cone de meio-ângulo "degrees" (distribuição uniforme no disco).
-	glm::vec3 spreadDirection(glm::vec3 dir, float degrees);
 	// Dispersão atual da arma: interpola parado -> andando por moveBlend (0-1).
 	float currentSpread(float still, float moving, float moveBlend);
 	int randomRange(int min, int max);

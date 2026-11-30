@@ -62,7 +62,7 @@ Mensagens no formato `arquivo:linha: erro|aviso: texto`. **Erro** impede o carre
 | aviso | Nenhum `X` alcançável a partir do spawn (portas contam como passagem) |
 | aviso | `next` sem `X` na grade, ou arquivo de `next` não encontrado |
 
-Para conferir mapas sem abrir o jogo: `make mapcheck` e `./mapcheck --catalog data/textures.txt --items data/items.txt --enemies data/enemies.txt --weapons data/weapons.txt maps/*.txt`. Casos de teste em `tests/maps/` (`make test`).
+Para conferir mapas sem abrir o jogo: `make mapcheck` e `./mapcheck --catalog data/textures.txt --items data/items.txt --enemies data/enemies.txt --weapons data/weapons.txt maps/*.txt`. Casos de teste em `tests/maps/` (`make test`, que também roda os testes da balística do tiro).
 
 ## Formato proposto (v1) **[ABERTO — validar antes de implementar]**
 

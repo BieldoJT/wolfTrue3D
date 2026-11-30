@@ -11,3 +11,11 @@
 // A munição de reserva é compartilhada entre as armas.
 1 pistola 13 8 14 3 8 1.2 20 semi 0.4 3.5 1.5 4 5
 2 metralhadora 14 6 12 9 30 1.8 20 auto 0.8 5 0.7 6 10
+
+// Recuo (spray, opcional): recuo slot recuperação x,y x,y ...
+// - cada ponto é onde a mira vai parar depois daquele tiro seguido, em graus (x direita, y cima); o 1º tiro
+//   sai sempre preciso e, passado o último ponto, a mira fica nele
+// - a câmera sobe metade do recuo (o resto só a bala leva); compense puxando o mouse
+// - recuperação: graus/s que o recuo volta depois de parar de atirar
+recuo 1 14 0,1.1 0.15,2.0 -0.15,2.7 0,3.2
+recuo 2 10 0,0.5 0,1.1 0.05,1.7 0.1,2.3 0,2.8 -0.3,3.2 -0.7,3.5 -1.1,3.7 -1.3,3.9 -0.9,4.0 -0.3,4.1 0.4,4.2 1.0,4.2 1.4,4.3 1.1,4.3 0.6,4.4

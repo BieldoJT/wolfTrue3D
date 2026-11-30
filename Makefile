@@ -22,6 +22,7 @@ SRC_FILES = main.cpp glad.c stb_image.cpp \
 	game/scene.cpp \
 	game/map_grid.cpp \
 	game/combat.cpp \
+	game/ballistics.cpp \
 	game/systems/camera_system.cpp \
 	game/systems/map_build_system.cpp \
 	game/systems/render_system.cpp \
@@ -30,6 +31,7 @@ SRC_FILES = main.cpp glad.c stb_image.cpp \
 	game/systems/pickup_system.cpp \
 	game/systems/weapon_system.cpp \
 	game/systems/enemy_system.cpp \
+	game/systems/history_system.cpp \
 	ui/pixel_text.cpp \
 	ui/hud.cpp \
 	ui/options_menu.cpp \
@@ -82,11 +84,18 @@ MAPCHECK = mapcheck
 $(MAPCHECK): tools/mapcheck.cpp $(MAP_SRC)
 	$(COMPILER) $(CXXFLAGS) -Wall -Wextra -Iinclude tools/mapcheck.cpp $(MAP_SRC) -o $(MAPCHECK)
 
-test: $(MAPCHECK)
+# Testes da balística do tiro (semente, comando, recuo, histórico), também sem SDL/OpenGL.
+BALLISTICS_TEST = tests/ballistics_test
+
+$(BALLISTICS_TEST): tests/ballistics_test.cpp $(SRC_DIR)/game/ballistics.cpp include/game/ballistics.hpp
+	$(COMPILER) $(CXXFLAGS) -Wall -Wextra -Iinclude -Ithird_party/glm tests/ballistics_test.cpp $(SRC_DIR)/game/ballistics.cpp -o $(BALLISTICS_TEST)
+
+test: $(MAPCHECK) $(BALLISTICS_TEST)
+	./$(BALLISTICS_TEST)
 	bash scripts/test-maps.sh
 
 clean:
-	rm -rf $(NAME) $(WIN_EXE) SDL2.dll $(MAPCHECK)
+	rm -rf $(NAME) $(WIN_EXE) SDL2.dll $(MAPCHECK) $(BALLISTICS_TEST)
 	@clear >/dev/null 2>&1 || true
 	@echo "🗑️ executable removed."
 

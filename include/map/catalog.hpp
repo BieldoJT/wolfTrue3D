@@ -6,6 +6,7 @@
 # include <map>
 # include <set>
 # include <string>
+# include <utility>
 # include <vector>
 
 // Lê data/textures.txt ("id caminho" por linha) sem carregar imagens.
@@ -40,6 +41,7 @@ bool readItemCatalog(const std::string& path, std::map<char, ItemDef>& out, std:
 // Arma de data/weapons.txt:
 // "slot nome textura dano_min dano_max cadência pente recarga alcance modo
 // [dispersão_parado dispersão_andando [dispersão_por_tiro dispersão_máxima recuperação]]".
+// Recuo (opcional, linha própria): "recuo slot recuperação x,y x,y ..." (graus por tiro seguido).
 struct WeaponDef
 {
 	int slot;			// 1-9, tecla para trocar
@@ -57,6 +59,10 @@ struct WeaponDef
 	float spreadPerShot;	// graus somados a cada tiro seguido (opcional, padrão 1)
 	float spreadMaxShots;	// teto da dispersão acumulada pelos tiros (opcional, padrão 4)
 	float spreadRecovery;	// graus por segundo que a dispersão acumulada perde ao parar de atirar (opcional, padrão 6)
+	// Padrão de recuo (spray): onde a mira vai parar depois de cada tiro seguido, em graus (x direita, y cima).
+	// Vazio = sem recuo. Passado do último ponto, fica nele.
+	std::vector<std::pair<float, float> > recoilPattern;
+	float recoilRecovery;	// graus por segundo que o recuo volta ao parar de atirar
 
 	WeaponDef();
 };
