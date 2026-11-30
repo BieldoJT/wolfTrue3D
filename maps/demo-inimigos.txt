@@ -1,15 +1,31 @@
 // demo-inimigos: os três tipos de inimigo do catálogo lado a lado (fora da campanha).
 // Rode com: ./wolf maps/demo-inimigos.txt
-// G soldado (padrão)    R robô sentinela    C criatura
+// formato v1 (docs/03-formato-de-mapas.md):
+// - grade entre 'grid' e 'end': # parede, 1-9 parede com textura própria (wall <símbolo> <id>), . ou espaço vazio
+// - objetos em 'coluna linha' (a partir de 0, canto de cima à esquerda):
+//   spawn, door [locked], exit, enemy <nome>, item <nome>; spawn e enemy aceitam dir=graus (0 norte, 90 leste)
+// - nomes de itens em data/items.txt e de inimigos em data/enemies.txt; texturas em data/textures.txt
+version 1
+name Demonstração de Inimigos
 wall 1
 floor 2
 ceiling 2
+
+grid
 ############
 #..........#
-#..G..R..C.#
 #..........#
 #..........#
-#....A.H...#
 #..........#
-#.....P....#
+#..........#
+#..........#
+#..........#
 ############
+end
+
+spawn 6 7
+enemy soldado 3 2 dir=180
+enemy robo 6 2 dir=180
+enemy criatura 9 2 dir=180
+item municao 5 5
+item vida 7 5

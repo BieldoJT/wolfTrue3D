@@ -32,7 +32,7 @@ H vida 8 health 25
 K chave 9 key 1
 ```
 
-- **símbolo**: letra maiúscula usada na grade do mapa (exceto `P`, `D`, `L`, `X`, reservadas).
+- **símbolo**: letra maiúscula que representa o item na grade de mapas antigos (v0; exceto `P`, `D`, `L`, `X`, reservadas). Mapas v1 citam o item pelo **nome** (`item municao 3 2`), que precisa ser único no catálogo.
 - **textura**: id do sprite em `data/textures.txt`. Sprites são PNG com fundo transparente (pixels com alfa < 50% não desenham) e aparecem como billboard, sempre de frente para a câmera, apoiados no chão.
 - **efeito**: `ammo` (munição de reserva, máx. 99), `health` (vida, máx. 100), `key` (abre as portas `L` do mapa) ou `weapon` (a quantidade é o **slot** da arma em `weapons.txt`; se o jogador já tem a arma, vira um pente de munição). Com vida ou munição cheias o item fica no chão.
 - Item novo = sprite + linha no `textures.txt` + linha aqui, sem recompilar. Efeitos novos exigem código.
@@ -64,7 +64,7 @@ R robo 11 60 1.0 6 12 1.2 9 12 0.5 A 1 1.25
 C criatura 12 45 2.2 5 11 0.9 2 8 0.8 - 0.7 1.2
 ```
 
-- **símbolo**: letra da grade (não pode repetir uma letra de `items.txt`).
+- **símbolo**: letra da grade em mapas v0 (não pode repetir uma letra de `items.txt`). Mapas v1 citam o inimigo pelo **nome** (`enemy soldado 9 1`), único no catálogo.
 - **velocidade** em células/s (perseguindo; patrulha anda a 40%); **cadência** em ataques/s; **alcance** do ataque e **visão** em células; **precisão** de 0 a 1 (chance de acertar de perto, cai até a metade no limite do alcance).
 - **drop**: letra do item que deixa ao morrer, ou `-`.
 - **altura largura** (opcional, padrão `1 1`): tamanho do inimigo em células. Altura 1 vai do chão ao teto (o olho do jogador fica a 0,7 do chão, na altura da cabeça de um inimigo de altura 1); largura escala o sprite, a área de acerto e a colisão. Inimigos baixos (ex.: criatura 0,7) exigem mirar para baixo. Altura acima de 1 atravessa o teto (aviso), já que as salas têm 1 célula de altura.
@@ -81,7 +81,7 @@ O sprite ocupa a altura toda de uma célula (pés na linha de baixo do quadro). 
 1. Copie `images/modelo_inimigo.png` (folha-guia com as 8 molduras rotuladas, a linha do chão e o centro) e desenhe os 8 quadros por cima, com fundo transparente. Salve como `images/inimigo_<nome>.png` e apague as guias.
 2. Registre a imagem em `data/textures.txt` com um id novo (ex.: `16 images/inimigo_lobisomem.png`).
 3. Acrescente uma linha em `data/enemies.txt` com uma letra livre (ex.: `W lobisomem 16 80 2.5 8 15 1.0 1.5 9 0.7 H 1 1.3`, mais largo que um soldado).
-4. Use a letra na grade de um mapa e confira com `./mapcheck --catalog data/textures.txt --items data/items.txt --enemies data/enemies.txt --weapons data/weapons.txt maps/seu_mapa.txt`.
+4. Coloque no mapa pelo nome (`enemy lobisomem 5 3 dir=180`) e confira com `./mapcheck --catalog data/textures.txt --items data/items.txt --enemies data/enemies.txt --weapons data/weapons.txt maps/seu_mapa.txt`.
 
 Nada precisa ser recompilado. Comportamentos novos (voar, explodir, invocar) exigem código.
 

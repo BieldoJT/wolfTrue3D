@@ -1,0 +1,11 @@
+// espera: aviso (spawn repetido)
+version 1
+wall 1
+grid
+######
+#....#
+#....#
+######
+end
+spawn 1 1
+spawn 2 1

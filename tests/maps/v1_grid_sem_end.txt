@@ -1,0 +1,7 @@
+// espera: erro (grid sem end)
+version 1
+wall 1
+grid
+####
+#..#
+####

@@ -1,0 +1,20 @@
+// espera: ok
+version 1
+name Teste v1
+wall 1
+door_texture 4
+exit_texture 6
+
+grid
+#########
+#...#...#
+#.......#
+#...#...#
+#########
+end
+
+spawn 1 2 dir=90
+door 4 2
+exit 7 1
+enemy soldado 6 3 dir=270
+item municao 2 1

@@ -23,7 +23,8 @@ make re     # recompila do zero
 make deps-win  # MinGW + SDL2 para Windows (cross-compile, 1ª vez)
 make win    # gera wolf.exe + SDL2.dll para rodar no Windows
 make mapcheck  # validador de mapas sem SDL/GL: ./mapcheck --catalog data/textures.txt --items data/items.txt --enemies data/enemies.txt --weapons data/weapons.txt maps/*.txt
-make test   # testes da balística (tests/ballistics_test.cpp) e o mapcheck nos casos de tests/maps/ e nos mapas de maps/
+make test   # testes da balística (tests/ballistics_test.cpp), o mapcheck nos casos de tests/maps/ e nos mapas de maps/, e a migração v0 -> v1
+./mapcheck --catalog data/textures.txt --items data/items.txt --enemies data/enemies.txt --weapons data/weapons.txt --migrar mapa.txt  # regrava em formato v1
 python3 scripts/gerar-assets.py  # recria os PNGs gerados (portas, saída, itens, inimigos, armas) em images/
 ```
 

@@ -1,0 +1,11 @@
+// espera: aviso (inimigo fora do catálogo)
+version 1
+wall 1
+grid
+######
+#....#
+#....#
+######
+end
+spawn 1 1
+enemy dragao 3 2

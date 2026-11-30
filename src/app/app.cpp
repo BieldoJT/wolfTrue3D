@@ -105,7 +105,10 @@ bool App::loadLevel(const std::string& mapPath, const PlayerLoadout& loadout)
 	catalogs.enemies = &this->enemyDefs;
 	catalogs.weapons = &this->weaponDefs;
 	if (loadMapFile(mapPath, map, messages))
+	{
+		resolveMapObjects(map, catalogs, messages);	// mapas v0: letras -> itens e inimigos pelo nome
 		validateMap(map, catalogs, messages);
+	}
 	printMapMessages(std::cerr, mapPath, messages);
 	if (hasMapErrors(messages))
 		return false;

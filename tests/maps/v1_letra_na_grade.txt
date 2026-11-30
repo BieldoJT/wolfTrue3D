@@ -1,0 +1,9 @@
+// espera: erro (letra na grade v1)
+version 1
+wall 1
+grid
+######
+#P...#
+######
+end
+spawn 2 1

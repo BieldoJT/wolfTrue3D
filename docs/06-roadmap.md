@@ -50,9 +50,9 @@ Trocar o tiro "acerta onde a mira aponta" por um modelo de **bala com direção*
 
 ## Fase 5 — Formato v1 de mapa
 
-- [ ] Lista de objetos no mapa (inimigos, itens, portas, saída)
-- [ ] Versionamento e migração de mapas v0
-- [ ] Fechar o formato e atualizar [03](03-formato-de-mapas.md)
+- [x] Lista de objetos no mapa (inimigos, itens, portas, saída)
+- [x] Versionamento e migração de mapas v0
+- [x] Fechar o formato e atualizar [03](03-formato-de-mapas.md)
 
 ## Fase 6 — Editor
 
