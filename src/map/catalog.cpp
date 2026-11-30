@@ -170,7 +170,8 @@ bool readItemCatalog(const std::string& path, std::map<char, ItemDef>& out, std:
 
 WeaponDef::WeaponDef()
 	: slot(0), textureId(0), damageMin(0), damageMax(0), fireRate(1.0f),
-	  magazine(1), reloadTime(1.0f), range(1.0f), automatic(false), spreadStill(0.5f), spreadMoving(4.0f)
+	  magazine(1), reloadTime(1.0f), range(1.0f), automatic(false), spreadStill(0.5f), spreadMoving(4.0f),
+	  spreadPerShot(1.0f), spreadMaxShots(4.0f), spreadRecovery(6.0f)
 {}
 
 EnemyDef::EnemyDef()
@@ -219,7 +220,7 @@ bool readWeaponCatalog(const std::string& path, std::map<int, WeaponDef>& out, s
 		if (!(iss >> weapon.slot >> weapon.name >> weapon.textureId >> weapon.damageMin >> weapon.damageMax
 			>> weapon.fireRate >> weapon.magazine >> weapon.reloadTime >> weapon.range >> mode))
 		{
-			addMapError(messages, lineNo, "use 'slot nome textura dano_min dano_max cadência pente recarga alcance modo [dispersão_parado dispersão_andando]'");
+			addMapError(messages, lineNo, "use 'slot nome textura dano_min dano_max cadência pente recarga alcance modo [dispersão_parado dispersão_andando [dispersão_por_tiro dispersão_máxima recuperação]]'");
 			ok = false;
 			continue;
 		}
@@ -249,6 +250,24 @@ bool readWeaponCatalog(const std::string& path, std::map<int, WeaponDef>& out, s
 			}
 			weapon.spreadStill = still;
 			weapon.spreadMoving = moving;
+
+			// Mais opcionais: dispersão por tiro seguido, teto e recuperação.
+			float perShot = 0.0f;
+			if (iss >> perShot)
+			{
+				float maxShots = 0.0f;
+				float recovery = 0.0f;
+				if (!(iss >> maxShots >> recovery) || perShot < 0.0f || maxShots < 0.0f || maxShots > 45.0f
+					|| recovery <= 0.0f)
+				{
+					addMapError(messages, lineNo, "dispersão por tiro inválida: use 'dispersão_por_tiro dispersão_máxima recuperação' (graus, graus, graus/s > 0)");
+					ok = false;
+					continue;
+				}
+				weapon.spreadPerShot = perShot;
+				weapon.spreadMaxShots = maxShots;
+				weapon.spreadRecovery = recovery;
+			}
 		}
 		if (weapon.textureId <= 0 || weapon.damageMin < 0 || weapon.damageMax < weapon.damageMin
 			|| weapon.fireRate <= 0.0f || weapon.magazine <= 0 || weapon.reloadTime < 0.0f || weapon.range <= 0.0f)

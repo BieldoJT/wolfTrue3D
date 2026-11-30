@@ -121,6 +121,7 @@ bool App::loadLevel(const std::string& mapPath, const PlayerLoadout& loadout)
 		carried.weapons.current = carried.weapons.pendingSlot;
 	carried.weapons.switchTimer = 0.0f;
 	carried.weapons.moveBlend = 0.0f;
+	carried.weapons.bloom = 0.0f;
 	this->levelStart = carried;
 
 	this->scene.clear();
@@ -202,7 +203,8 @@ void App::drawHud()
 	const Camera* camera = this->scene.cameras.get(this->scene.player);
 	if (it != this->weaponDefs.end() && camera)
 	{
-		float spread = Combat::currentSpread(it->second.spreadStill, it->second.spreadMoving, weapons->moveBlend);
+		float spread = Combat::currentSpread(it->second.spreadStill, it->second.spreadMoving, weapons->moveBlend)
+			+ weapons->bloom;
 		float focal = 0.5f * static_cast<float>(this->window.height())
 			/ std::tan(glm::radians(camera->fovDegrees) * 0.5f);
 		gap = std::tan(glm::radians(spread)) * focal;

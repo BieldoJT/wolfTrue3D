@@ -8,6 +8,7 @@
 namespace
 {
 	const float FLASH_TIME = 0.12f;
+	const float BLOOM_RECOVERY_DELAY = 0.15f;	// pausa sem atirar antes de a dispersão acumulada começar a cair
 	const float NOISE_RADIUS = 8.0f;	// tiro alerta inimigos até esta distância
 
 	void startReload(WeaponInventory& inv, const PlayerStats& stats, const WeaponDef& def)
@@ -94,6 +95,7 @@ void WeaponSystem::requestSwitch(Scene& scene, WeaponInventory& inv, int slot)
 	}
 	inv.pendingSlot = slot;
 	inv.switchTimer = WeaponInventory::switchTime();
+	inv.bloom = 0.0f;	// a arma nova começa estável
 }
 
 void WeaponSystem::update(Scene& scene, const Input& input, float dt, const std::map<int, WeaponDef>& weapons)
@@ -108,6 +110,7 @@ void WeaponSystem::update(Scene& scene, const Input& input, float dt, const std:
 
 	inv->cooldown -= dt;
 	inv->flashTimer -= dt;
+	inv->sinceShot += dt;
 
 	if (input.weaponSlot > 0 && weapons.find(input.weaponSlot) != weapons.end())
 		requestSwitch(scene, *inv, input.weaponSlot);
@@ -134,6 +137,14 @@ void WeaponSystem::update(Scene& scene, const Input& input, float dt, const std:
 	if (it == weapons.end())
 		return;
 	const WeaponDef& def = it->second;
+
+	// Dispersão acumulada pelos tiros seguidos: cai depois de uma pausa curta sem atirar.
+	if (inv->sinceShot > BLOOM_RECOVERY_DELAY)
+	{
+		inv->bloom -= def.spreadRecovery * dt;
+		if (inv->bloom < 0.0f)
+			inv->bloom = 0.0f;
+	}
 
 	// Recarga
 	if (input.reload)
@@ -181,5 +192,11 @@ void WeaponSystem::update(Scene& scene, const Input& input, float dt, const std:
 	inv->flashTimer = FLASH_TIME;
 	if (!def.automatic)
 		inv->triggerReady = false;
-	shoot(scene, *transform, *camera, def, Combat::currentSpread(def.spreadStill, def.spreadMoving, inv->moveBlend));
+	// O tiro usa a dispersão de antes dele (o primeiro tiro é preciso); depois ela cresce até o teto da arma.
+	shoot(scene, *transform, *camera, def,
+		Combat::currentSpread(def.spreadStill, def.spreadMoving, inv->moveBlend) + inv->bloom);
+	inv->bloom += def.spreadPerShot;
+	if (inv->bloom > def.spreadMaxShots)
+		inv->bloom = def.spreadMaxShots;
+	inv->sinceShot = 0.0f;
 }
