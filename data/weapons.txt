@@ -1,9 +1,12 @@
-// Armas do jogador: slot nome textura dano_min dano_max cadência pente recarga alcance modo [dispersão_parado dispersão_andando]
+// Armas do jogador: slot nome textura dano_min dano_max cadência pente recarga alcance modo
+//   [dispersão_parado dispersão_andando [dispersão_por_tiro dispersão_máxima recuperação]]
 // - slot: 1-9, tecla para trocar; o jogo começa com a arma do menor slot
 // - textura: folha 512x64 com 8 quadros (parada, tiro, recuo, recarga 1-5) em data/textures.txt
 // - cadência: tiros por segundo; recarga: segundos (os 5 quadros de recarga dividem esse tempo); alcance: células
 // - modo: semi (um tiro por clique) ou auto (atira enquanto segura o botão)
 // - dispersão (opcional): meio-ângulo do cone em graus parado e andando (padrão 0.5 e 4)
+// - dispersão por tiro (opcional, depois da dispersão): graus somados a cada tiro seguido, teto em graus
+//   e recuperação em graus/s ao parar de atirar (padrão 1, 4 e 6). O primeiro tiro é sempre o mais preciso.
 // A munição de reserva é compartilhada entre as armas.
-1 pistola 13 8 14 3 8 1.2 20 semi 0.4 3.5
-2 metralhadora 14 6 12 9 30 1.8 20 auto 0.8 5
+1 pistola 13 8 14 3 8 1.2 20 semi 0.4 3.5 1.5 4 5
+2 metralhadora 14 6 12 9 30 1.8 20 auto 0.8 5 0.7 6 10

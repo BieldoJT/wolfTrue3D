@@ -11,8 +11,9 @@ class MapGrid;
 // Funções compartilhadas por arma, IA e portas.
 namespace Combat
 {
-	const float ENEMY_RADIUS = 0.3f;	// cilindro de acerto e de colisão dos inimigos
-	const float ENEMY_TOP = 0.4f;		// altura do topo do inimigo (chão em -0.5)
+	const float ENEMY_RADIUS = 0.3f;	// raio do cilindro de acerto e de colisão de um inimigo de largura 1
+	const float ENEMY_TOP = 0.9f;		// topo da área de acerto, em fração da altura do sprite
+	const float EYE_HEIGHT = 0.2f;		// olho do jogador (chão em -0.5, teto em 0.5): altura da cabeça do soldado
 
 	// Nada sólido (parede, 'X', porta fechada) entre a e b no plano XZ.
 	bool lineOfSight(const MapGrid& grid, glm::vec2 a, glm::vec2 b);

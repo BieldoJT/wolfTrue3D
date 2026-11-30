@@ -28,15 +28,16 @@ namespace
 	{
 		EntityId id = scene.createEntity();
 		Transform& t = scene.transforms.add(id);
-		t.position = glm::vec3(static_cast<float>(col) * CELL, 0.0f, static_cast<float>(row) * CELL);
-		t.scale = glm::vec3(1.0f);	// sprite do chão (-0.5) ao teto (0.5)
+		// Pés no chão (-0.5); altura 1 vai do chão ao teto. Largura e altura vêm do catálogo.
+		t.position = glm::vec3(static_cast<float>(col) * CELL, -0.5f + def.height * 0.5f, static_cast<float>(row) * CELL);
+		t.scale = glm::vec3(def.width, def.height, 1.0f);
 		MeshRenderer& r = scene.meshRenderers.add(id);
 		r.mesh = &scene.quadMesh();
 		r.textureId = def.textureId;
 		r.billboard = true;
 		r.frameCount = Enemy::FrameCount;
 		Collider& c = scene.colliders.add(id);
-		c.radius = Combat::ENEMY_RADIUS;
+		c.radius = Combat::ENEMY_RADIUS * def.width;
 		scene.healths.add(id, Health(def.health));
 		Enemy& e = scene.enemies.add(id);
 		e.def = def;
@@ -131,7 +132,8 @@ void MapBuildSystem::build(Scene& scene, const MapData& map, const std::map<char
 	EntityId player = scene.createEntity();
 	scene.player = player;
 	Transform& t = scene.transforms.add(player);
-	t.position = glm::vec3(static_cast<float>(map.spawnCol) * CELL, 0.0f, static_cast<float>(map.spawnRow) * CELL);
+	// Olho na altura da cabeça dos inimigos (não no meio da parede), para eles não parecerem gigantes.
+	t.position = glm::vec3(static_cast<float>(map.spawnCol) * CELL, Combat::EYE_HEIGHT, static_cast<float>(map.spawnRow) * CELL);
 	scene.cameras.add(player);
 	scene.colliders.add(player);
 	scene.playerStats.add(player, loadout.stats);

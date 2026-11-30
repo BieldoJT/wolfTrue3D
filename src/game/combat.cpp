@@ -116,7 +116,8 @@ namespace Combat
 				continue;
 			float dx = t->position.x - x;
 			float dz = t->position.z - z;
-			float r = radius + ENEMY_RADIUS;
+			const Collider* c = scene.colliders.get(id);
+			float r = radius + (c ? c->radius : ENEMY_RADIUS);
 			if (dx * dx + dz * dz < r * r)
 				return true;
 		}

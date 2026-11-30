@@ -39,32 +39,34 @@ K chave 9 key 1
 
 ## Catálogo de armas (existente)
 
-`data/weapons.txt`: `slot nome textura dano_min dano_max cadência pente recarga alcance modo [dispersão_parado dispersão_andando]`.
+`data/weapons.txt`: `slot nome textura dano_min dano_max cadência pente recarga alcance modo [dispersão_parado dispersão_andando [dispersão_por_tiro dispersão_máxima recuperação]]`.
 
 ```
-1 pistola 13 8 14 3 8 1.2 20 semi 0.4 3.5
-2 metralhadora 14 6 12 9 30 1.8 20 auto 0.8 5
+1 pistola 13 8 14 3 8 1.2 20 semi 0.4 3.5 1.5 4 5
+2 metralhadora 14 6 12 9 30 1.8 20 auto 0.8 5 0.7 6 10
 ```
 
 - **slot**: 1–9, a tecla que seleciona a arma. O jogo começa com a arma do menor slot.
 - **textura**: folha **512×64 com 8 quadros** — parada, tiro (clarão), recuo, **recarga 1–5** — desenhada na parte de baixo do quadro (a mão sai da borda inferior), com a **ponta do cano na linha 20** (o jogo alinha a arma por ela). Os 5 quadros de recarga dividem igualmente o tempo de `recarga`; cada arma conta a sua história (a pistola solta o pente e puxa o ferrolho, a metralhadora troca o pente lateral e puxa a alavanca).
 - **dispersão** (opcional): meio-ângulo do cone, em graus, parado e andando (padrão 0,5 e 4). A mira do HUD abre e fecha conforme ela.
+- **dispersão por tiro** (opcional, só junto com a dispersão): graus somados a cada tiro seguido, teto dessa soma em graus e recuperação em graus/s depois de 0,15 s sem atirar (padrão 1, 4 e 6). Rajada longa abre a mira; o primeiro tiro é sempre o mais preciso.
 - **cadência** em tiros/s, **recarga** em segundos, **alcance** em células; **modo** `semi` (um tiro por clique) ou `auto`.
 - A munição de reserva é uma só para todas as armas.
 
 ## Catálogo de inimigos (existente)
 
-`data/enemies.txt`: `símbolo nome textura vida velocidade dano_min dano_max cadência alcance visão precisão drop`.
+`data/enemies.txt`: `símbolo nome textura vida velocidade dano_min dano_max cadência alcance visão precisão drop [altura largura]`.
 
 ```
 G soldado 10 30 1.6 4 9 0.8 8 10 0.6 A
-R robo 11 60 1.0 6 12 1.2 9 12 0.5 A
-C criatura 12 45 2.2 5 11 0.9 2 8 0.8 -
+R robo 11 60 1.0 6 12 1.2 9 12 0.5 A 1 1.25
+C criatura 12 45 2.2 5 11 0.9 2 8 0.8 - 0.7 1.2
 ```
 
 - **símbolo**: letra da grade (não pode repetir uma letra de `items.txt`).
 - **velocidade** em células/s (perseguindo; patrulha anda a 40%); **cadência** em ataques/s; **alcance** do ataque e **visão** em células; **precisão** de 0 a 1 (chance de acertar de perto, cai até a metade no limite do alcance).
 - **drop**: letra do item que deixa ao morrer, ou `-`.
+- **altura largura** (opcional, padrão `1 1`): tamanho do inimigo em células. Altura 1 vai do chão ao teto (o olho do jogador fica a 0,7 do chão, na altura da cabeça de um inimigo de altura 1); largura escala o sprite, a área de acerto e a colisão. Inimigos baixos (ex.: criatura 0,7) exigem mirar para baixo. Altura acima de 1 atravessa o teto (aviso), já que as salas têm 1 célula de altura.
 - **textura**: folha **512×64 com 8 quadros de 64×64**, nesta ordem:
 
 | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 |
@@ -77,7 +79,7 @@ O sprite ocupa a altura toda de uma célula (pés na linha de baixo do quadro). 
 
 1. Copie `images/modelo_inimigo.png` (folha-guia com as 8 molduras rotuladas, a linha do chão e o centro) e desenhe os 8 quadros por cima, com fundo transparente. Salve como `images/inimigo_<nome>.png` e apague as guias.
 2. Registre a imagem em `data/textures.txt` com um id novo (ex.: `16 images/inimigo_lobisomem.png`).
-3. Acrescente uma linha em `data/enemies.txt` com uma letra livre (ex.: `W lobisomem 16 80 2.5 8 15 1.0 1.5 9 0.7 H`).
+3. Acrescente uma linha em `data/enemies.txt` com uma letra livre (ex.: `W lobisomem 16 80 2.5 8 15 1.0 1.5 9 0.7 H 1 1.3`, mais largo que um soldado).
 4. Use a letra na grade de um mapa e confira com `./mapcheck --catalog data/textures.txt --items data/items.txt --enemies data/enemies.txt --weapons data/weapons.txt maps/seu_mapa.txt`.
 
 Nada precisa ser recompilado. Comportamentos novos (voar, explodir, invocar) exigem código.

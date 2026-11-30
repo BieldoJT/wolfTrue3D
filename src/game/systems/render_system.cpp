@@ -122,6 +122,7 @@ void RenderSystem::draw(Scene& scene, Window& window, Shader& shader, TextureCat
 		model = glm::scale(model, transform->scale);
 		shader.setMat4("model", model);
 		setFrame(shader, renderer.frame, renderer.frameCount);
+		shader.setBool("clampToRect", renderer.billboard || renderer.frameCount > 1);
 		texture->bind();
 		renderer.mesh->draw();
 	}
@@ -187,6 +188,7 @@ void RenderSystem::drawViewModel(Scene& scene, Window& window, Shader& shader, T
 	model = glm::scale(model, glm::vec3(size, size, 1.0f));
 	shader.setMat4("model", model);
 	setFrame(shader, frame, WeaponFrameCount);
+	shader.setBool("clampToRect", true);
 	texture->bind();
 	scene.quadMesh().draw();
 	glEnable(GL_DEPTH_TEST);

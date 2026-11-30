@@ -43,7 +43,8 @@ Trocar o tiro "acerta onde a mira aponta" por um modelo de **bala com direção*
 - [ ] Tiro como comando com direção (origem, direção, instante, arma), separado da entrada, pronto para ir pela rede
 - [ ] Dispersão determinística por semente do tiro (cliente e servidor calculam o mesmo desvio)
 - [ ] Padrão de recuo por arma (spray) e recuperação; primeiro tiro preciso
-- [ ] Imprecisão também ao atirar em sequência e ao pular/agachar/cair (quando existirem)
+- [x] Imprecisão ao atirar em sequência (dispersão acumulada por tiro, com teto e recuperação por arma)
+- [ ] Imprecisão ao pular/agachar/cair (quando existirem)
 - [ ] Registro de acerto preparado para servidor autoritativo (histórico de posições para compensar latência)
 - [ ] Parâmetros de recuo e recuperação no `weapons.txt`
 

@@ -170,12 +170,14 @@ bool readItemCatalog(const std::string& path, std::map<char, ItemDef>& out, std:
 
 WeaponDef::WeaponDef()
 	: slot(0), textureId(0), damageMin(0), damageMax(0), fireRate(1.0f),
-	  magazine(1), reloadTime(1.0f), range(1.0f), automatic(false), spreadStill(0.5f), spreadMoving(4.0f)
+	  magazine(1), reloadTime(1.0f), range(1.0f), automatic(false), spreadStill(0.5f), spreadMoving(4.0f),
+	  spreadPerShot(1.0f), spreadMaxShots(4.0f), spreadRecovery(6.0f)
 {}
 
 EnemyDef::EnemyDef()
 	: symbol('\0'), textureId(0), health(1), speed(1.0f), damageMin(0), damageMax(0),
-	  fireRate(1.0f), range(1.0f), sight(1.0f), accuracy(0.5f), drop('\0')
+	  fireRate(1.0f), range(1.0f), sight(1.0f), accuracy(0.5f), drop('\0'),
+	  height(1.0f), width(1.0f)
 {}
 
 namespace
@@ -219,7 +221,7 @@ bool readWeaponCatalog(const std::string& path, std::map<int, WeaponDef>& out, s
 		if (!(iss >> weapon.slot >> weapon.name >> weapon.textureId >> weapon.damageMin >> weapon.damageMax
 			>> weapon.fireRate >> weapon.magazine >> weapon.reloadTime >> weapon.range >> mode))
 		{
-			addMapError(messages, lineNo, "use 'slot nome textura dano_min dano_max cadência pente recarga alcance modo [dispersão_parado dispersão_andando]'");
+			addMapError(messages, lineNo, "use 'slot nome textura dano_min dano_max cadência pente recarga alcance modo [dispersão_parado dispersão_andando [dispersão_por_tiro dispersão_máxima recuperação]]'");
 			ok = false;
 			continue;
 		}
@@ -249,6 +251,24 @@ bool readWeaponCatalog(const std::string& path, std::map<int, WeaponDef>& out, s
 			}
 			weapon.spreadStill = still;
 			weapon.spreadMoving = moving;
+
+			// Mais opcionais: dispersão por tiro seguido, teto e recuperação.
+			float perShot = 0.0f;
+			if (iss >> perShot)
+			{
+				float maxShots = 0.0f;
+				float recovery = 0.0f;
+				if (!(iss >> maxShots >> recovery) || perShot < 0.0f || maxShots < 0.0f || maxShots > 45.0f
+					|| recovery <= 0.0f)
+				{
+					addMapError(messages, lineNo, "dispersão por tiro inválida: use 'dispersão_por_tiro dispersão_máxima recuperação' (graus, graus, graus/s > 0)");
+					ok = false;
+					continue;
+				}
+				weapon.spreadPerShot = perShot;
+				weapon.spreadMaxShots = maxShots;
+				weapon.spreadRecovery = recovery;
+			}
 		}
 		if (weapon.textureId <= 0 || weapon.damageMin < 0 || weapon.damageMax < weapon.damageMin
 			|| weapon.fireRate <= 0.0f || weapon.magazine <= 0 || weapon.reloadTime < 0.0f || weapon.range <= 0.0f)
@@ -301,7 +321,7 @@ bool readEnemyCatalog(const std::string& path, std::map<char, EnemyDef>& out, st
 			>> enemy.damageMax >> enemy.fireRate >> enemy.range >> enemy.sight >> enemy.accuracy >> drop))
 		{
 			addMapError(messages, lineNo,
-				"use 'símbolo nome textura vida velocidade dano_min dano_max cadência alcance visão precisão drop'");
+				"use 'símbolo nome textura vida velocidade dano_min dano_max cadência alcance visão precisão drop [altura largura]'");
 			ok = false;
 			continue;
 		}
@@ -327,6 +347,22 @@ bool readEnemyCatalog(const std::string& path, std::map<char, EnemyDef>& out, st
 		}
 		enemy.symbol = symbol[0];
 		enemy.drop = drop == "-" ? '\0' : drop[0];
+		// Opcionais: altura e largura (inimigos menores ou maiores).
+		float height = 0.0f;
+		if (iss >> height)
+		{
+			float width = 0.0f;
+			if (!(iss >> width) || height <= 0.0f || width <= 0.0f || height > 3.0f || width > 3.0f)
+			{
+				addMapError(messages, lineNo, "tamanho inválido: use 'altura largura' (maiores que 0, até 3)");
+				ok = false;
+				continue;
+			}
+			if (height > 1.0f)
+				addMapWarning(messages, lineNo, "altura maior que 1 atravessa o teto (as salas têm 1 célula de altura)");
+			enemy.height = height;
+			enemy.width = width;
+		}
 		if (out.find(enemy.symbol) != out.end())
 		{
 			addMapError(messages, lineNo, "símbolo de inimigo repetido: " + symbol);
