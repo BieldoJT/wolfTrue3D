@@ -20,13 +20,20 @@ struct WeaponInventory
 	float switchTimer;		// > 0 durante a troca: primeira metade desce a arma, segunda sobe a nova
 	int pendingSlot;		// arma que entra na metade da troca
 	bool triggerReady;		// arma "semi" só atira de novo depois de soltar o botão
+	unsigned int shotCount;	// tiros dados na fase (entra na semente de cada tiro)
+	int sprayIndex;			// tiros seguidos no padrão de recuo atual
+	float recoilX;			// recuo atual em graus (x direita, y cima): onde o padrão levou a mira
+	float recoilY;
+	float viewX;			// quanto do recuo já foi passado à câmera (uma fração dele, estilo CS)
+	float viewY;
 
 	// Duração total da animação de troca (desce + sobe), em segundos.
 	static float switchTime() { return 0.4f; }
 
 	WeaponInventory()
 		: current(0), cooldown(0.0f), reloadTimer(0.0f), flashTimer(0.0f), reloadTotal(0.0f), bobTime(0.0f),
-		  moveBlend(0.0f), bloom(0.0f), sinceShot(10.0f), switchTimer(0.0f), pendingSlot(0), triggerReady(true)
+		  moveBlend(0.0f), bloom(0.0f), sinceShot(10.0f), switchTimer(0.0f), pendingSlot(0), triggerReady(true),
+		  shotCount(0), sprayIndex(0), recoilX(0.0f), recoilY(0.0f), viewX(0.0f), viewY(0.0f)
 	{
 		for (int i = 0; i < SLOTS; ++i)
 		{

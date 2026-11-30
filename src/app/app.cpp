@@ -122,9 +122,17 @@ bool App::loadLevel(const std::string& mapPath, const PlayerLoadout& loadout)
 	carried.weapons.switchTimer = 0.0f;
 	carried.weapons.moveBlend = 0.0f;
 	carried.weapons.bloom = 0.0f;
+	carried.weapons.shotCount = 0;
+	carried.weapons.sprayIndex = 0;
+	carried.weapons.recoilX = 0.0f;
+	carried.weapons.recoilY = 0.0f;
+	carried.weapons.viewX = 0.0f;
+	carried.weapons.viewY = 0.0f;
 	this->levelStart = carried;
 
 	this->scene.clear();
+	// Semente dos tiros da fase (num jogo em rede viria do servidor).
+	this->scene.sessionSeed = (static_cast<unsigned int>(std::rand()) << 16) ^ static_cast<unsigned int>(std::rand());
 	this->mapBuild.build(this->scene, map, this->items, this->enemyDefs, carried);
 	if (Camera* camera = this->scene.cameras.get(this->scene.player))
 		camera->mouseSensitivity = this->settings.mouseSensitivity;
@@ -250,10 +258,12 @@ void App::run()
 		// Com o menu aberto o jogo fica pausado.
 		if (!this->menuOpen)
 		{
+			this->scene.time += dt;
 			this->cameraSystem.update(this->scene, this->input, dt);
 			this->interactionSystem.update(this->scene, this->input);
 			this->weaponSystem.update(this->scene, this->input, dt, this->weaponDefs);
 			this->enemySystem.update(this->scene, dt, this->items);
+			this->historySystem.record(this->scene);
 			this->doorSystem.update(this->scene, dt);
 			this->pickupSystem.update(this->scene, this->weaponDefs);
 		}

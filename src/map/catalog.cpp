@@ -7,6 +7,23 @@
 
 namespace
 {
+	const std::size_t MAX_RECOIL_POINTS = 60;
+	const float MAX_RECOIL_DEGREES = 45.0f;
+
+	// Lê "x,y" (graus). Devolve false se não for exatamente dois números separados por vírgula.
+	bool readRecoilPoint(const std::string& text, std::pair<float, float>& out)
+	{
+		std::size_t comma = text.find(',');
+		if (comma == std::string::npos || comma == 0 || comma + 1 >= text.size())
+			return false;
+		std::istringstream xs(text.substr(0, comma));
+		std::istringstream ys(text.substr(comma + 1));
+		std::string rest;
+		if (!(xs >> out.first) || (xs >> rest) || !(ys >> out.second) || (ys >> rest))
+			return false;
+		return true;
+	}
+
 	void trim(std::string& text)
 	{
 		while (!text.empty() && std::isspace(static_cast<unsigned char>(text[text.size() - 1])))
@@ -171,7 +188,7 @@ bool readItemCatalog(const std::string& path, std::map<char, ItemDef>& out, std:
 WeaponDef::WeaponDef()
 	: slot(0), textureId(0), damageMin(0), damageMax(0), fireRate(1.0f),
 	  magazine(1), reloadTime(1.0f), range(1.0f), automatic(false), spreadStill(0.5f), spreadMoving(4.0f),
-	  spreadPerShot(1.0f), spreadMaxShots(4.0f), spreadRecovery(6.0f)
+	  spreadPerShot(1.0f), spreadMaxShots(4.0f), spreadRecovery(6.0f), recoilRecovery(0.0f)
 {}
 
 EnemyDef::EnemyDef()
@@ -208,6 +225,15 @@ bool readWeaponCatalog(const std::string& path, std::map<int, WeaponDef>& out, s
 	bool ok = true;
 	std::string line;
 	int lineNo = 0;
+	// Linhas "recuo" podem vir antes ou depois da arma: aplicadas no fim.
+	struct RecoilLine
+	{
+		int lineNo;
+		int slot;
+		float recovery;
+		std::vector<std::pair<float, float> > points;
+	};
+	std::vector<RecoilLine> recoils;
 	while (std::getline(file, line))
 	{
 		++lineNo;
@@ -216,6 +242,61 @@ bool readWeaponCatalog(const std::string& path, std::map<int, WeaponDef>& out, s
 			continue;
 
 		std::istringstream iss(line);
+		if (line.compare(0, 6, "recuo ") == 0)
+		{
+			std::string tag;
+			RecoilLine recoil;
+			recoil.lineNo = lineNo;
+			if (!(iss >> tag >> recoil.slot >> recoil.recovery))
+			{
+				addMapError(messages, lineNo, "use 'recuo slot recuperação x,y x,y ...' (graus/s e graus por tiro)");
+				ok = false;
+				continue;
+			}
+			bool valid = true;
+			std::string token;
+			while (iss >> token)
+			{
+				std::pair<float, float> point;
+				if (!readRecoilPoint(token, point))
+				{
+					addMapError(messages, lineNo, "ponto de recuo '" + token + "' inválido (use x,y em graus, ex.: 0.2,1.5)");
+					valid = false;
+					break;
+				}
+				if (point.first < -MAX_RECOIL_DEGREES || point.first > MAX_RECOIL_DEGREES
+					|| point.second < -MAX_RECOIL_DEGREES || point.second > MAX_RECOIL_DEGREES)
+				{
+					addMapError(messages, lineNo, "ponto de recuo '" + token + "' fora de -45 a 45 graus");
+					valid = false;
+					break;
+				}
+				recoil.points.push_back(point);
+			}
+			if (valid && recoil.recovery <= 0.0f)
+			{
+				addMapError(messages, lineNo, "recuperação do recuo deve ser > 0 (graus/s)");
+				valid = false;
+			}
+			if (valid && recoil.points.empty())
+			{
+				addMapError(messages, lineNo, "recuo sem pontos: use 'recuo slot recuperação x,y x,y ...'");
+				valid = false;
+			}
+			if (valid && recoil.points.size() > MAX_RECOIL_POINTS)
+			{
+				addMapError(messages, lineNo, "recuo com mais de " + toText(static_cast<int>(MAX_RECOIL_POINTS)) + " pontos");
+				valid = false;
+			}
+			if (!valid)
+			{
+				ok = false;
+				continue;
+			}
+			recoils.push_back(recoil);
+			continue;
+		}
+
 		WeaponDef weapon;
 		std::string mode;
 		if (!(iss >> weapon.slot >> weapon.name >> weapon.textureId >> weapon.damageMin >> weapon.damageMax
@@ -284,6 +365,26 @@ bool readWeaponCatalog(const std::string& path, std::map<int, WeaponDef>& out, s
 			continue;
 		}
 		out[weapon.slot] = weapon;
+	}
+	std::set<int> withRecoil;
+	for (std::size_t i = 0; i < recoils.size(); ++i)
+	{
+		const RecoilLine& recoil = recoils[i];
+		std::map<int, WeaponDef>::iterator weapon = out.find(recoil.slot);
+		if (weapon == out.end())
+		{
+			addMapError(messages, recoil.lineNo, "recuo para o slot " + toText(recoil.slot) + ", que não tem arma");
+			ok = false;
+			continue;
+		}
+		if (!withRecoil.insert(recoil.slot).second)
+		{
+			addMapError(messages, recoil.lineNo, "recuo repetido para o slot " + toText(recoil.slot));
+			ok = false;
+			continue;
+		}
+		weapon->second.recoilPattern = recoil.points;
+		weapon->second.recoilRecovery = recoil.recovery;
 	}
 	if (out.empty() && ok)
 	{

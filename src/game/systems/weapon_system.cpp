@@ -10,6 +10,11 @@ namespace
 	const float FLASH_TIME = 0.12f;
 	const float BLOOM_RECOVERY_DELAY = 0.15f;	// pausa sem atirar antes de a dispersão acumulada começar a cair
 	const float NOISE_RADIUS = 8.0f;	// tiro alerta inimigos até esta distância
+	// Pausa sem atirar, contada a partir de quando o próximo tiro já podia sair, antes de o recuo voltar.
+	const float RECOIL_RECOVERY_DELAY = 0.15f;
+	const float DEFAULT_RECOIL_RECOVERY = 10.0f;	// graus/s, para arma sem linha "recuo" voltar o que sobrou
+	const float VIEW_KICK = 0.5f;		// fração do recuo que a câmera mostra (o resto só a bala leva), estilo CS
+	const float MAX_REWIND = 0.25f;		// quanto o registro de acerto volta no tempo para achar o alvo (s)
 
 	void startReload(WeaponInventory& inv, const PlayerStats& stats, const WeaponDef& def)
 	{
@@ -17,6 +22,7 @@ namespace
 			return;
 		inv.reloadTimer = def.reloadTime > 0.0f ? def.reloadTime : 0.001f;
 		inv.reloadTotal = inv.reloadTimer;
+		inv.sprayIndex = 0;
 	}
 
 	void finishReload(WeaponInventory& inv, PlayerStats& stats, const WeaponDef& def)
@@ -42,39 +48,95 @@ namespace
 		}
 	}
 
-	// Hitscan do centro da tela: primeiro inimigo vivo antes da primeira parede.
-	void shoot(Scene& scene, const Transform& player, const Camera& camera, const WeaponDef& def, float spread)
+	// Monta o comando do tiro a partir da câmera e do recuo (sem a dispersão aleatória, que sai da semente).
+	Ballistics::ShotCommand buildShot(const Scene& scene, EntityId shooter, const Transform& player,
+		const Camera& camera, const WeaponInventory& inv, float spread)
 	{
 		float yaw = glm::radians(camera.yaw);
 		float pitch = glm::radians(camera.pitch);
 		glm::vec3 dir(std::cos(yaw) * std::cos(pitch), std::sin(pitch), std::sin(yaw) * std::cos(pitch));
-		// Andando a bala sai mais longe do centro da mira (cone de "spread" graus).
-		dir = Combat::spreadDirection(glm::normalize(dir), spread);
-		glm::vec3 origin = player.position;
-		float best = Combat::rayWallDistance(scene.grid(), origin, dir, def.range * scene.grid().cellSize);
-		EntityId hit = NO_ENTITY;
-
-		for (std::size_t i = 0; i < scene.enemies.size(); ++i)
-		{
-			if (scene.enemies.at(i).state == Enemy::Dead)
-				continue;
-			EntityId id = scene.enemies.ownerAt(i);
-			const Transform* t = scene.transforms.get(id);
-			if (!t)
-				continue;
-			const EnemyDef& def = scene.enemies.at(i).def;
-			float d = Combat::rayCylinder(origin, dir, glm::vec2(t->position.x, t->position.z),
-				Combat::ENEMY_RADIUS * def.width, -0.5f, -0.5f + def.height * Combat::ENEMY_TOP);
-			if (d >= 0.0f && d < best)
-			{
-				best = d;
-				hit = id;
-			}
-		}
-		if (hit != NO_ENTITY)
-			Combat::damage(scene, hit, Combat::randomRange(def.damageMin, def.damageMax));
-		alertEnemies(scene, origin);
+		Ballistics::ShotCommand shot;
+		shot.shooter = shooter;
+		shot.weaponSlot = inv.current;
+		shot.origin = player.position;
+		// A câmera já mostra parte do recuo (viewX/Y); a bala leva o resto.
+		shot.aim = Ballistics::offsetDirection(dir, inv.recoilX - inv.viewX, inv.recoilY - inv.viewY);
+		shot.spread = spread;
+		shot.time = scene.time;
+		shot.seed = Ballistics::shotSeed(scene.sessionSeed, shooter, inv.shotCount);
+		return shot;
 	}
+
+	// Recuo voltando ao centro (depois de uma pausa sem atirar) e a parte dele que a câmera mostra.
+	void updateRecoil(WeaponInventory& inv, Camera& camera, const WeaponDef* def, float dt)
+	{
+		float interval = def && def->fireRate > 0.0f ? 1.0f / def->fireRate : 0.0f;
+		if (inv.sinceShot > interval + RECOIL_RECOVERY_DELAY && (inv.recoilX != 0.0f || inv.recoilY != 0.0f))
+		{
+			float speed = def && def->recoilRecovery > 0.0f ? def->recoilRecovery : DEFAULT_RECOIL_RECOVERY;
+			float length = std::sqrt(inv.recoilX * inv.recoilX + inv.recoilY * inv.recoilY);
+			float left = length - speed * dt;
+			if (left <= 0.0f)
+			{
+				inv.recoilX = 0.0f;
+				inv.recoilY = 0.0f;
+				left = 0.0f;
+			}
+			else
+			{
+				inv.recoilX *= left / length;
+				inv.recoilY *= left / length;
+			}
+			// Atirar de novo no meio da volta continua o padrão de onde a mira está.
+			int index = def ? Ballistics::recoilIndexFor(def->recoilPattern, left) : 0;
+			if (index < inv.sprayIndex)
+				inv.sprayIndex = index;
+		}
+		float targetX = inv.recoilX * VIEW_KICK;
+		float targetY = inv.recoilY * VIEW_KICK;
+		camera.yaw += targetX - inv.viewX;
+		camera.pitch += targetY - inv.viewY;
+		if (camera.pitch > 89.0f)
+			camera.pitch = 89.0f;
+		if (camera.pitch < -89.0f)
+			camera.pitch = -89.0f;
+		inv.viewX = targetX;
+		inv.viewY = targetY;
+	}
+}
+
+EntityId WeaponSystem::resolveShot(Scene& scene, const Ballistics::ShotCommand& shot, const WeaponDef& def)
+{
+	glm::vec3 dir = Ballistics::shotDirection(shot);
+	float best = Combat::rayWallDistance(scene.grid(), shot.origin, dir, def.range * scene.grid().cellSize);
+	EntityId hit = NO_ENTITY;
+	// Os alvos são testados onde estavam no instante do tiro (no máximo MAX_REWIND atrás).
+	float when = shot.time < scene.time - MAX_REWIND ? scene.time - MAX_REWIND : shot.time;
+
+	for (std::size_t i = 0; i < scene.enemies.size(); ++i)
+	{
+		if (scene.enemies.at(i).state == Enemy::Dead)
+			continue;
+		EntityId id = scene.enemies.ownerAt(i);
+		const Transform* t = scene.transforms.get(id);
+		if (!t)
+			continue;
+		glm::vec3 position = t->position;
+		if (const PositionHistory* history = scene.histories.get(id))
+			history->sample(when, position);
+		const EnemyDef& enemy = scene.enemies.at(i).def;
+		float d = Combat::rayCylinder(shot.origin, dir, glm::vec2(position.x, position.z),
+			Combat::ENEMY_RADIUS * enemy.width, -0.5f, -0.5f + enemy.height * Combat::ENEMY_TOP);
+		if (d >= 0.0f && d < best)
+		{
+			best = d;
+			hit = id;
+		}
+	}
+	if (hit != NO_ENTITY)
+		Combat::damage(scene, hit, Ballistics::shotDamage(shot, def.damageMin, def.damageMax));
+	alertEnemies(scene, shot.origin);
+	return hit;
 }
 
 void WeaponSystem::requestSwitch(Scene& scene, WeaponInventory& inv, int slot)
@@ -97,6 +159,7 @@ void WeaponSystem::requestSwitch(Scene& scene, WeaponInventory& inv, int slot)
 	inv.pendingSlot = slot;
 	inv.switchTimer = WeaponInventory::switchTime();
 	inv.bloom = 0.0f;	// a arma nova começa estável
+	inv.sprayIndex = 0;
 }
 
 void WeaponSystem::update(Scene& scene, const Input& input, float dt, const std::map<int, WeaponDef>& weapons)
@@ -104,7 +167,7 @@ void WeaponSystem::update(Scene& scene, const Input& input, float dt, const std:
 	WeaponInventory* inv = scene.weapons.get(scene.player);
 	PlayerStats* stats = scene.playerStats.get(scene.player);
 	const Transform* transform = scene.transforms.get(scene.player);
-	const Camera* camera = scene.cameras.get(scene.player);
+	Camera* camera = scene.cameras.get(scene.player);
 	const Health* health = scene.healths.get(scene.player);
 	if (!inv || !stats || !transform || !camera || (health && health->hp <= 0))
 		return;
@@ -115,6 +178,9 @@ void WeaponSystem::update(Scene& scene, const Input& input, float dt, const std:
 
 	if (input.weaponSlot > 0 && weapons.find(input.weaponSlot) != weapons.end())
 		requestSwitch(scene, *inv, input.weaponSlot);
+
+	std::map<int, WeaponDef>::const_iterator held = weapons.find(inv->current);
+	updateRecoil(*inv, *camera, held != weapons.end() ? &held->second : 0, dt);
 
 	// Troca animada: na metade a arma de baixo vira a nova; até o fim não atira nem recarrega.
 	if (inv->switchTimer > 0.0f)
@@ -193,11 +259,19 @@ void WeaponSystem::update(Scene& scene, const Input& input, float dt, const std:
 	inv->flashTimer = FLASH_TIME;
 	if (!def.automatic)
 		inv->triggerReady = false;
-	// O tiro usa a dispersão de antes dele (o primeiro tiro é preciso); depois ela cresce até o teto da arma.
-	shoot(scene, *transform, *camera, def,
+	// O tiro usa a dispersão e o recuo de antes dele (o primeiro tiro é preciso); depois os dois crescem.
+	Ballistics::ShotCommand shot = buildShot(scene, scene.player, *transform, *camera, *inv,
 		Combat::currentSpread(def.spreadStill, def.spreadMoving, inv->moveBlend) + inv->bloom);
+	scene.logShot(shot);
+	inv->shotCount += 1;
+	resolveShot(scene, shot, def);
+	glm::vec2 recoil = Ballistics::recoilAt(def.recoilPattern, inv->sprayIndex);
+	inv->recoilX = recoil.x;
+	inv->recoilY = recoil.y;
+	inv->sprayIndex += 1;
+	inv->sinceShot = 0.0f;
+	updateRecoil(*inv, *camera, &def, 0.0f);	// a câmera sobe já neste quadro
 	inv->bloom += def.spreadPerShot;
 	if (inv->bloom > def.spreadMaxShots)
 		inv->bloom = def.spreadMaxShots;
-	inv->sinceShot = 0.0f;
 }

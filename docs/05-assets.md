@@ -39,7 +39,7 @@ K chave 9 key 1
 
 ## Catálogo de armas (existente)
 
-`data/weapons.txt`: `slot nome textura dano_min dano_max cadência pente recarga alcance modo [dispersão_parado dispersão_andando [dispersão_por_tiro dispersão_máxima recuperação]]`.
+`data/weapons.txt`: `slot nome textura dano_min dano_max cadência pente recarga alcance modo [dispersão_parado dispersão_andando [dispersão_por_tiro dispersão_máxima recuperação]]`. Linhas opcionais `recuo slot recuperação x,y x,y ...` definem o padrão de recuo (abaixo).
 
 ```
 1 pistola 13 8 14 3 8 1.2 20 semi 0.4 3.5 1.5 4 5
@@ -50,6 +50,7 @@ K chave 9 key 1
 - **textura**: folha de **quadros quadrados lado a lado** — parada, tiro (clarão), recuo e **os quadros de recarga** (todos os que sobrarem; mínimo 4 quadros no total). O jogo conta os quadros pela imagem (largura ÷ altura), sem campo no catálogo: as armas do jogo usam **1536×128, 12 quadros (9 de recarga)**, e uma folha antiga de 512×64 (5 de recarga) continua valendo. Folha fora do formato vira quadro único, com aviso. A arma é desenhada **em 3/4 para a mão direita**: a mão e a manga saem do canto de baixo à direita e o cano aponta para cima e para a esquerda, com a **ponta do cano no ponto (48, 24) de um quadro de 128** (coluna 37,5% e linha 18,75%; o jogo alinha a arma por ela). Para quem joga com a arma na esquerda o jogo espelha o desenho, então não desenhe versões espelhadas. Os quadros de recarga dividem igualmente o tempo de `recarga`; cada arma conta a sua história (a pistola inclina, solta o pente, a outra mão traz o novo, encaixa e puxa o ferrolho; a metralhadora tira o pente lateral, encaixa o novo, bate nele e puxa a alavanca).
 - **dispersão** (opcional): meio-ângulo do cone, em graus, parado e andando (padrão 0,5 e 4). A mira do HUD abre e fecha conforme ela.
 - **dispersão por tiro** (opcional, só junto com a dispersão): graus somados a cada tiro seguido, teto dessa soma em graus e recuperação em graus/s depois de 0,15 s sem atirar (padrão 1, 4 e 6). Rajada longa abre a mira; o primeiro tiro é sempre o mais preciso.
+- **recuo** (opcional, em linha própria, antes ou depois da arma): `recuo slot recuperação x,y x,y ...`. Cada ponto `x,y` é onde a mira vai parar depois daquele tiro seguido, em graus (`x` para a direita, `y` para cima), de -45 a 45, com até 60 pontos; passado o último, a mira fica nele. A câmera sobe metade do recuo e o resto só a bala leva (estilo CS); `recuperação` é em graus/s, ao parar de atirar. Exemplo da metralhadora: sobe reto nos 5 primeiros tiros e depois puxa para a esquerda e para a direita. Erros: slot sem arma, `recuo` repetido, ponto mal formado ou fora do limite, recuperação ≤ 0.
 - **cadência** em tiros/s, **recarga** em segundos, **alcance** em células; **modo** `semi` (um tiro por clique) ou `auto`.
 - A munição de reserva é uma só para todas as armas.
 

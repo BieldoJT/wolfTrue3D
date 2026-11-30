@@ -40,13 +40,13 @@ Marque `[x]` ao concluir. Cada fase deve terminar jogável/testável. Não adian
 Trocar o tiro "acerta onde a mira aponta" por um modelo de **bala com direção**, no estilo Counter-Strike/Valorant: a arma tem dispersão e recuo próprios, a precisão depende do que o jogador está fazendo, e cada tiro vira um comando que pode ser repetido igual em outra máquina (pré-requisito para multiplayer).
 
 - [x] Imprecisão ao andar com mira dinâmica (a mira abre ao andar e fecha ao parar; dispersão por arma no `weapons.txt`)
-- [ ] Tiro como comando com direção (origem, direção, instante, arma), separado da entrada, pronto para ir pela rede
-- [ ] Dispersão determinística por semente do tiro (cliente e servidor calculam o mesmo desvio)
-- [ ] Padrão de recuo por arma (spray) e recuperação; primeiro tiro preciso
+- [x] Tiro como comando com direção (origem, direção, instante, arma), separado da entrada, pronto para ir pela rede
+- [x] Dispersão determinística por semente do tiro (cliente e servidor calculam o mesmo desvio)
+- [x] Padrão de recuo por arma (spray) e recuperação; primeiro tiro preciso
 - [x] Imprecisão ao atirar em sequência (dispersão acumulada por tiro, com teto e recuperação por arma)
 - [ ] Imprecisão ao pular/agachar/cair (quando existirem)
-- [ ] Registro de acerto preparado para servidor autoritativo (histórico de posições para compensar latência)
-- [ ] Parâmetros de recuo e recuperação no `weapons.txt`
+- [x] Registro de acerto preparado para servidor autoritativo (histórico de posições para compensar latência)
+- [x] Parâmetros de recuo e recuperação no `weapons.txt`
 
 ## Fase 5 — Formato v1 de mapa
 

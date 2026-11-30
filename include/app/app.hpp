@@ -11,6 +11,7 @@
 # include "game/systems/camera_system.hpp"
 # include "game/systems/door_system.hpp"
 # include "game/systems/enemy_system.hpp"
+# include "game/systems/history_system.hpp"
 # include "game/systems/interaction_system.hpp"
 # include "game/systems/map_build_system.hpp"
 # include "game/systems/pickup_system.hpp"
@@ -40,6 +41,7 @@ class App
 		InteractionSystem interactionSystem;
 		WeaponSystem weaponSystem;
 		EnemySystem enemySystem;
+		HistorySystem historySystem;
 		DoorSystem doorSystem;
 		PickupSystem pickupSystem;
 		RenderSystem renderSystem;

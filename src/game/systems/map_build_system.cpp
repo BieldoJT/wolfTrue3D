@@ -46,6 +46,7 @@ namespace
 		e.lastHp = def.health;
 		e.facing = Combat::random01() * 6.2831853f;
 		e.sightTimer = Combat::random01() * 0.2f;
+		scene.histories.add(id).push(scene.time, t.position);
 	}
 }
 
