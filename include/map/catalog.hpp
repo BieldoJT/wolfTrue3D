@@ -64,7 +64,7 @@ struct WeaponDef
 bool readWeaponCatalog(const std::string& path, std::map<int, WeaponDef>& out, std::vector<MapMessage>& messages);
 
 // Inimigo de data/enemies.txt:
-// "símbolo nome textura vida velocidade dano_min dano_max cadência alcance visão precisão drop".
+// "símbolo nome textura vida velocidade dano_min dano_max cadência alcance visão precisão drop [altura largura]".
 struct EnemyDef
 {
 	char symbol;		// letra maiúscula usada na grade
@@ -79,6 +79,8 @@ struct EnemyDef
 	float sight;		// distância de visão, em células
 	float accuracy;		// 0-1: chance de acertar à queima-roupa
 	char drop;			// item deixado ao morrer ('\0' = nenhum)
+	float height;		// altura em células (opcional, padrão 1 = do chão ao teto)
+	float width;		// largura relativa (opcional, padrão 1); escala sprite, área de acerto e colisão
 
 	EnemyDef();
 };

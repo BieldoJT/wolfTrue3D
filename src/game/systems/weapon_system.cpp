@@ -62,8 +62,9 @@ namespace
 			const Transform* t = scene.transforms.get(id);
 			if (!t)
 				continue;
+			const EnemyDef& def = scene.enemies.at(i).def;
 			float d = Combat::rayCylinder(origin, dir, glm::vec2(t->position.x, t->position.z),
-				Combat::ENEMY_RADIUS, -0.5f, Combat::ENEMY_TOP);
+				Combat::ENEMY_RADIUS * def.width, -0.5f, -0.5f + def.height * Combat::ENEMY_TOP);
 			if (d >= 0.0f && d < best)
 			{
 				best = d;

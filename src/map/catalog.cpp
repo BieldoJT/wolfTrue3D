@@ -176,7 +176,8 @@ WeaponDef::WeaponDef()
 
 EnemyDef::EnemyDef()
 	: symbol('\0'), textureId(0), health(1), speed(1.0f), damageMin(0), damageMax(0),
-	  fireRate(1.0f), range(1.0f), sight(1.0f), accuracy(0.5f), drop('\0')
+	  fireRate(1.0f), range(1.0f), sight(1.0f), accuracy(0.5f), drop('\0'),
+	  height(1.0f), width(1.0f)
 {}
 
 namespace
@@ -320,7 +321,7 @@ bool readEnemyCatalog(const std::string& path, std::map<char, EnemyDef>& out, st
 			>> enemy.damageMax >> enemy.fireRate >> enemy.range >> enemy.sight >> enemy.accuracy >> drop))
 		{
 			addMapError(messages, lineNo,
-				"use 'símbolo nome textura vida velocidade dano_min dano_max cadência alcance visão precisão drop'");
+				"use 'símbolo nome textura vida velocidade dano_min dano_max cadência alcance visão precisão drop [altura largura]'");
 			ok = false;
 			continue;
 		}
@@ -346,6 +347,22 @@ bool readEnemyCatalog(const std::string& path, std::map<char, EnemyDef>& out, st
 		}
 		enemy.symbol = symbol[0];
 		enemy.drop = drop == "-" ? '\0' : drop[0];
+		// Opcionais: altura e largura (inimigos menores ou maiores).
+		float height = 0.0f;
+		if (iss >> height)
+		{
+			float width = 0.0f;
+			if (!(iss >> width) || height <= 0.0f || width <= 0.0f || height > 3.0f || width > 3.0f)
+			{
+				addMapError(messages, lineNo, "tamanho inválido: use 'altura largura' (maiores que 0, até 3)");
+				ok = false;
+				continue;
+			}
+			if (height > 1.0f)
+				addMapWarning(messages, lineNo, "altura maior que 1 atravessa o teto (as salas têm 1 célula de altura)");
+			enemy.height = height;
+			enemy.width = width;
+		}
 		if (out.find(enemy.symbol) != out.end())
 		{
 			addMapError(messages, lineNo, "símbolo de inimigo repetido: " + symbol);

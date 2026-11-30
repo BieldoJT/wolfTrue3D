@@ -43,7 +43,7 @@ for mapa in maps/*.txt; do
 done
 
 # Catálogos com erro: o mapcheck deve recusar (código 1 e linha de erro).
-for caso in "--enemies tests/data/inimigos_conflito.txt" "--weapons tests/data/armas_invalidas.txt" "--weapons tests/data/armas_dispersao_invalida.txt" "--weapons tests/data/armas_bloom_invalido.txt"; do
+for caso in "--enemies tests/data/inimigos_conflito.txt" "--weapons tests/data/armas_invalidas.txt" "--weapons tests/data/armas_dispersao_invalida.txt" "--weapons tests/data/armas_bloom_invalido.txt" "--enemies tests/data/inimigos_tamanho_invalido.txt"; do
 	total=$((total + 1))
 	saida=$(./mapcheck --catalog "$CATALOG" --items "$ITEMS" $caso tests/maps/ok.txt)
 	if [ $? -eq 1 ] && grep -q ': erro:' <<<"$saida"; then
