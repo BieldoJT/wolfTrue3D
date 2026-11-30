@@ -7,7 +7,7 @@ Ferramenta **separada** do jogo (`wolf-editor`) para criar e editar mapas visual
 - Desenhar a grade com o mouse, sem digitar texto.
 - Escolher textura de cada parede a partir do catálogo.
 - Posicionar spawn, inimigos, itens, portas e saída.
-- Salvar e abrir `maps/*.txt` no formato de [03-formato-de-mapas.md](03-formato-de-mapas.md).
+- Salvar e abrir `maps/*.txt` no formato v1 de [03-formato-de-mapas.md](03-formato-de-mapas.md): abrir com `loadMapFile` (lê também v0), salvar com `writeMap` (sempre v1 canônico).
 - Avisar de erros de validação (sem spawn, mapa aberto, etc.).
 
 ## Tecnologia **[ABERTO]**

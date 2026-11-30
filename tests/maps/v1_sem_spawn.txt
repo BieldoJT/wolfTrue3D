@@ -1,0 +1,9 @@
+// espera: erro (sem spawn)
+version 1
+wall 1
+grid
+######
+#....#
+#....#
+######
+end

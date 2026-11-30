@@ -180,6 +180,13 @@ bool readItemCatalog(const std::string& path, std::map<char, ItemDef>& out, std:
 			ok = false;
 			continue;
 		}
+		if (findItemByName(out, item.name))
+		{
+			// Mapas v1 citam o item pelo nome.
+			addMapError(messages, lineNo, "nome de item repetido: " + item.name);
+			ok = false;
+			continue;
+		}
 		out[item.symbol] = item;
 	}
 	return ok;
@@ -470,6 +477,13 @@ bool readEnemyCatalog(const std::string& path, std::map<char, EnemyDef>& out, st
 			ok = false;
 			continue;
 		}
+		if (findEnemyByName(out, enemy.name))
+		{
+			// Mapas v1 citam o inimigo pelo nome.
+			addMapError(messages, lineNo, "nome de inimigo repetido: " + enemy.name);
+			ok = false;
+			continue;
+		}
 		out[enemy.symbol] = enemy;
 	}
 	return ok;
@@ -491,4 +505,20 @@ bool checkCatalogSymbols(const std::map<char, ItemDef>& items, const std::map<ch
 				+ it->second.name + "' não existe em items.txt");
 	}
 	return ok;
+}
+
+const ItemDef* findItemByName(const std::map<char, ItemDef>& items, const std::string& name)
+{
+	for (std::map<char, ItemDef>::const_iterator it = items.begin(); it != items.end(); ++it)
+		if (it->second.name == name)
+			return &it->second;
+	return 0;
+}
+
+const EnemyDef* findEnemyByName(const std::map<char, EnemyDef>& enemies, const std::string& name)
+{
+	for (std::map<char, EnemyDef>::const_iterator it = enemies.begin(); it != enemies.end(); ++it)
+		if (it->second.name == name)
+			return &it->second;
+	return 0;
 }

@@ -1,0 +1,10 @@
+// espera: erro (textura de porta com nome antigo)
+version 1
+wall 1
+door 4
+grid
+####
+#..#
+####
+end
+spawn 1 1

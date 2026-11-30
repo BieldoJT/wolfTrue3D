@@ -1,0 +1,9 @@
+// espera: erro (versão não suportada)
+version 2
+wall 1
+grid
+####
+#..#
+####
+end
+spawn 1 1

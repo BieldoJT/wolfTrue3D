@@ -93,6 +93,10 @@ struct EnemyDef
 
 bool readEnemyCatalog(const std::string& path, std::map<char, EnemyDef>& out, std::vector<MapMessage>& messages);
 
+// Busca pelo nome (mapas v1 citam itens e inimigos pelo nome; os nomes são únicos em cada catálogo).
+const ItemDef* findItemByName(const std::map<char, ItemDef>& items, const std::string& name);
+const EnemyDef* findEnemyByName(const std::map<char, EnemyDef>& enemies, const std::string& name);
+
 // Um símbolo não pode ser item e inimigo ao mesmo tempo (erro). Retorna false se houver conflito.
 bool checkCatalogSymbols(const std::map<char, ItemDef>& items, const std::map<char, EnemyDef>& enemies,
 	std::vector<MapMessage>& messages);

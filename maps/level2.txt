@@ -1,16 +1,37 @@
 // level2: pegue a chave atrás da porta (cuidado com os soldados) para abrir a porta trancada da saída.
-// Sem 'next': o interruptor X encerra o jogo.
+// Sem 'next': o interruptor de saída encerra o jogo.
+// formato v1 (docs/03-formato-de-mapas.md):
+// - grade entre 'grid' e 'end': # parede, 1-9 parede com textura própria (wall <símbolo> <id>), . ou espaço vazio
+// - objetos em 'coluna linha' (a partir de 0, canto de cima à esquerda):
+//   spawn, door [locked], exit, enemy <nome>, item <nome>; spawn e enemy aceitam dir=graus (0 norte, 90 leste)
+// - nomes de itens em data/items.txt e de inimigos em data/enemies.txt; texturas em data/textures.txt
+version 1
+name Porta Trancada
 wall 1
 floor 2
 ceiling 2
-door 4
-locked 5
-exit 6
+door_texture 4
+locked_texture 5
+exit_texture 6
+
+grid
 ##############
-#P...#....G..#
-#..A.D...K.H.#
-#....#.G.....#
-##L###########
-#..G.#########
-#.X..#########
+#....#.......#
+#............#
+#....#.......#
+##.###########
+#....#########
+#....#########
 ##############
+end
+
+spawn 1 1
+door 5 2
+door 2 4 locked
+exit 2 6
+enemy soldado 10 1
+enemy soldado 7 3
+enemy soldado 3 5
+item municao 3 2
+item chave 9 2
+item vida 11 2

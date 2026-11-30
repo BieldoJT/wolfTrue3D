@@ -51,7 +51,7 @@ Fluxo atual:
 ## Decisões de arquitetura
 
 - **ECS por tipo** (decidido na Fase 3): stores separadas por componente em vez da antiga `Entity` com flags `hasX`. Sistemas novos só precisam da store que usam; componente novo = struct + store na `Scene` + linha em `destroyEntity`/`clear`.
-- **Mundo = grade + entidades**: a grade define paredes; objetos (inimigos, itens, portas) vêm de uma lista de entidades no arquivo de mapa.
+- **Mundo = grade + entidades**: a grade define paredes; objetos (spawn, portas, saída, inimigos, itens) vêm da lista de objetos do mapa v1 (`MapData::objects`; mapas v0 têm letras na grade, que o parser converte). O `MapBuildSystem` monta a grade do motor com `mapCells` (paredes + portas e saída) e cria inimigos e itens pelo nome no catálogo, com a direção inicial de `dir`.
 - **Dados antes de código**: texturas, tipos de inimigo e itens vêm de catálogos em `data/`.
 - **Render de paredes**: hoje um cubo por célula. Se virar gargalo, fundir faces visíveis numa malha só por mapa **[ABERTO]**.
 - **Sprites**: itens e inimigos são billboards: quad vertical girado só em Y para a câmera, PNG com transparência descartada no fragment shader (alfa < 0,5). Em sprites (`billboard`, folhas e arma na mão) o shader prende a coordenada dentro do quadro com meia textura de margem (`clampToRect`): com `GL_REPEAT` e filtro linear a borda do quadro misturava o lado oposto da imagem e, em alguns drivers, aparecia um risco escuro (ex.: acima da arma). Sem ordenação por profundidade, já que não há semitransparência.

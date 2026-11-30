@@ -3,11 +3,18 @@
 //
 //   ./mapcheck [--catalog data/textures.txt] [--items data/items.txt] [--enemies data/enemies.txt] [--weapons data/weapons.txt] mapa.txt [mais mapas...]
 //
+// --migrar [--saida pasta]: grava cada mapa sem erro no formato v1 (no lugar, ou na pasta indicada).
+// Precisa de --items e --enemies para trocar as letras dos mapas v0 pelos nomes. Mapa com erro não é gravado.
+//
 // Código de saída: 0 sem erros (avisos podem existir), 1 se algum mapa tiver erro, 2 uso inválido.
 #include "map/catalog.hpp"
 #include "map/map_data.hpp"
 #include "map/map_parser.hpp"
 #include "map/map_validator.hpp"
+#include "map/map_writer.hpp"
+
+#include <fstream>
+#include <sstream>
 
 #include <iostream>
 #include <set>
@@ -20,7 +27,10 @@ int main(int argc, char** argv)
 	std::string itemsPath;
 	std::string enemiesPath;
 	std::string weaponsPath;
+	std::string outputDir;
+	bool migrate = false;
 	std::vector<std::string> maps;
+	const char* usage = "uso: mapcheck [--catalog data/textures.txt] [--items data/items.txt] [--enemies data/enemies.txt] [--weapons data/weapons.txt] [--migrar [--saida pasta]] mapa.txt [...]";
 	for (int i = 1; i < argc; ++i)
 	{
 		std::string arg = argv[i];
@@ -32,17 +42,21 @@ int main(int argc, char** argv)
 			enemiesPath = argv[++i];
 		else if (arg == "--weapons" && i + 1 < argc)
 			weaponsPath = argv[++i];
+		else if (arg == "--migrar")
+			migrate = true;
+		else if (arg == "--saida" && i + 1 < argc)
+			outputDir = argv[++i];
 		else if (arg == "-h" || arg == "--help")
 		{
-			std::cout << "uso: mapcheck [--catalog data/textures.txt] [--items data/items.txt] [--enemies data/enemies.txt] [--weapons data/weapons.txt] mapa.txt [...]" << std::endl;
+			std::cout << usage << std::endl;
 			return 0;
 		}
 		else
 			maps.push_back(arg);
 	}
-	if (maps.empty())
+	if (maps.empty() || (!outputDir.empty() && !migrate))
 	{
-		std::cerr << "uso: mapcheck [--catalog data/textures.txt] [--items data/items.txt] [--enemies data/enemies.txt] [--weapons data/weapons.txt] mapa.txt [...]" << std::endl;
+		std::cerr << usage << std::endl;
 		return 2;
 	}
 
@@ -116,12 +130,40 @@ int main(int argc, char** argv)
 		MapData map;
 		std::vector<MapMessage> messages;
 		if (loadMapFile(maps[i], map, messages))
+		{
+			resolveMapObjects(map, catalogs, messages);
 			validateMap(map, catalogs, messages);
+		}
+		std::ostringstream migrated;
+		if (migrate && !hasMapErrors(messages))
+			writeMap(map, migrated, messages);
 		printMapMessages(std::cout, maps[i], messages);
 		if (messages.empty())
 			std::cout << maps[i] << ": ok" << std::endl;
 		if (hasMapErrors(messages))
+		{
 			anyError = true;
+			if (migrate)
+				std::cout << maps[i] << ": não migrado (corrija os erros)" << std::endl;
+			continue;
+		}
+		if (!migrate)
+			continue;
+		std::string target = maps[i];
+		if (!outputDir.empty())
+		{
+			std::size_t slash = target.find_last_of("/\\");
+			target = outputDir + "/" + (slash == std::string::npos ? target : target.substr(slash + 1));
+		}
+		std::ofstream file(target.c_str(), std::ios::binary);
+		file << migrated.str();
+		if (!file)
+		{
+			std::cout << target << ": erro: não foi possível gravar" << std::endl;
+			anyError = true;
+		}
+		else
+			std::cout << maps[i] << ": gravado em v1 -> " << target << std::endl;
 	}
 	return anyError ? 1 : 0;
 }

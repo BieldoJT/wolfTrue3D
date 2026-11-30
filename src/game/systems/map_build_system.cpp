@@ -24,8 +24,10 @@ namespace
 		return id;
 	}
 
-	void spawnEnemy(Scene& scene, const EnemyDef& def, int col, int row)
+	void spawnEnemy(Scene& scene, const EnemyDef& def, const MapObject& object)
 	{
+		int col = object.col;
+		int row = object.row;
 		EntityId id = scene.createEntity();
 		Transform& t = scene.transforms.add(id);
 		// Pés no chão (-0.5); altura 1 vai do chão ao teto. Largura e altura vêm do catálogo.
@@ -44,7 +46,8 @@ namespace
 		e.homeCol = col;
 		e.homeRow = row;
 		e.lastHp = def.health;
-		e.facing = Combat::random01() * 6.2831853f;
+		// dir do mapa: 0 = norte (-Z), 90 = leste (+X). Sem dir, começa virado para um lado qualquer.
+		e.facing = object.hasDir ? glm::radians(object.dir - 90.0f) : Combat::random01() * 6.2831853f;
 		e.sightTimer = Combat::random01() * 0.2f;
 		scene.histories.add(id).push(scene.time, t.position);
 	}
@@ -68,7 +71,8 @@ EntityId MapBuildSystem::spawnItem(Scene& scene, const ItemDef& item, float x, f
 void MapBuildSystem::build(Scene& scene, const MapData& map, const std::map<char, ItemDef>& items,
 	const std::map<char, EnemyDef>& enemies, const PlayerLoadout& loadout)
 {
-	const std::vector<std::string>& rows = map.rows;
+	// Visão do motor: paredes da grade mais portas e saída da lista de objetos.
+	const std::vector<std::string> rows = mapCells(map);
 	scene.grid().cellSize = CELL;
 	scene.grid().rows = rows;
 
@@ -117,16 +121,24 @@ void MapBuildSystem::build(Scene& scene, const MapData& map, const std::map<char
 					? glm::vec3(1.0f, 1.0f, DOOR_THICKNESS)
 					: glm::vec3(DOOR_THICKNESS, 1.0f, 1.0f);
 			}
-			else if (isMapObjectCell(cell))
-			{
-				std::map<char, ItemDef>::const_iterator item = items.find(cell);
-				std::map<char, EnemyDef>::const_iterator enemy = enemies.find(cell);
-				if (item != items.end())
-					spawnItem(scene, item->second, x, z);
-				else if (enemy != enemies.end())
-					spawnEnemy(scene, enemy->second, static_cast<int>(col), static_cast<int>(row));
-				// letra desconhecida: o validador já avisou
-			}
+		}
+	}
+
+	// Inimigos e itens da lista, pelo nome no catálogo (nome desconhecido: o validador já avisou).
+	for (std::size_t i = 0; i < map.objects.size(); ++i)
+	{
+		const MapObject& object = map.objects[i];
+		float x = static_cast<float>(object.col) * CELL;
+		float z = static_cast<float>(object.row) * CELL;
+		if (object.kind == MapObject::Item)
+		{
+			if (const ItemDef* item = findItemByName(items, object.name))
+				spawnItem(scene, *item, x, z);
+		}
+		else if (object.kind == MapObject::Enemy)
+		{
+			if (const EnemyDef* enemy = findEnemyByName(enemies, object.name))
+				spawnEnemy(scene, *enemy, object);
 		}
 	}
 
@@ -135,7 +147,8 @@ void MapBuildSystem::build(Scene& scene, const MapData& map, const std::map<char
 	Transform& t = scene.transforms.add(player);
 	// Olho na altura da cabeça dos inimigos (não no meio da parede), para eles não parecerem gigantes.
 	t.position = glm::vec3(static_cast<float>(map.spawnCol) * CELL, Combat::EYE_HEIGHT, static_cast<float>(map.spawnRow) * CELL);
-	scene.cameras.add(player);
+	Camera& camera = scene.cameras.add(player);
+	camera.yaw = map.spawnDir - 90.0f;	// dir 0 (norte) = yaw -90, como a câmera sempre começou
 	scene.colliders.add(player);
 	scene.playerStats.add(player, loadout.stats);
 	Health& health = scene.healths.add(player, Health(100));

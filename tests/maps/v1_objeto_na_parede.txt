@@ -1,0 +1,11 @@
+// espera: erro (objeto em parede)
+version 1
+wall 1
+grid
+######
+#....#
+#....#
+######
+end
+spawn 1 1
+enemy soldado 0 0

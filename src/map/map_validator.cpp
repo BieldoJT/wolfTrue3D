@@ -1,6 +1,7 @@
 #include "map/map_validator.hpp"
 
 #include <fstream>
+#include <set>
 #include <sstream>
 #include <utility>
 
@@ -13,9 +14,12 @@ namespace
 		return oss.str();
 	}
 
-	// Coordenadas no texto seguem "coluna linha" (1-based, como num editor de texto).
-	std::string cellName(int col, int row)
+	// v0: "coluna linha" 1-based, como num editor de texto. v1: a célula como os objetos a escrevem
+	// ("célula 3 1", a partir de 0), para a mensagem bater com o arquivo.
+	std::string cellName(const MapData& map, int col, int row)
 	{
+		if (map.version >= 1)
+			return "célula " + toString(col) + " " + toString(row);
 		return "coluna " + toString(col + 1) + ", linha " + toString(row + 1) + " da grade";
 	}
 
@@ -25,24 +29,88 @@ namespace
 			&& col >= 0 && col < static_cast<int>(map.rows[static_cast<std::size_t>(row)].size());
 	}
 
+	const char* kindName(MapObject::Kind kind)
+	{
+		switch (kind)
+		{
+			case MapObject::Spawn: return "spawn";
+			case MapObject::Door: return "porta";
+			case MapObject::Exit: return "saída";
+			case MapObject::Enemy: return "inimigo";
+			case MapObject::Item: return "item";
+			default: return "objeto";
+		}
+	}
+
+	// Nome com que o objeto é citado nas mensagens ("inimigo 'soldado'", "spawn").
+	std::string objectName(const MapObject& object)
+	{
+		std::string text = kindName(object.kind);
+		if (!object.name.empty())
+			text += " '" + object.name + "'";
+		else if (object.kind == MapObject::Symbol)
+			text += std::string(" '") + object.symbol + "'";
+		return text;
+	}
+
+	// Nome da diretiva de textura como o mapa escreve (v1 usa door_texture etc.).
+	std::string textureDirective(const MapData& map, const std::string& name)
+	{
+		return map.version >= 1 ? name + "_texture" : name;
+	}
+
 	void checkSpawns(const MapData& map, std::vector<MapMessage>& messages)
 	{
 		bool first = true;
-		for (std::size_t row = 0; row < map.rows.size(); ++row)
+		for (std::size_t i = 0; i < map.objects.size(); ++i)
 		{
-			const std::string& cells = map.rows[row];
-			for (std::size_t col = 0; col < cells.size(); ++col)
-			{
-				if (cells[col] != 'P')
-					continue;
-				if (!first)
-					addMapWarning(messages, map.rowLines[row], "spawn extra (P) ignorado na "
-						+ cellName(static_cast<int>(col), static_cast<int>(row)));
-				first = false;
-			}
+			const MapObject& object = map.objects[i];
+			if (object.kind != MapObject::Spawn)
+				continue;
+			if (!first)
+				addMapWarning(messages, object.line, "spawn extra ignorado na " + cellName(map, object.col, object.row)
+					+ " (vale o primeiro)");
+			first = false;
 		}
 		if (map.spawnCol < 0)
-			addMapError(messages, 0, "mapa sem spawn (P)");
+			addMapError(messages, 0, map.version >= 1 ? "mapa sem spawn (use 'spawn <coluna> <linha>')" : "mapa sem spawn (P)");
+	}
+
+	// Objetos dentro da grade, fora de paredes, e porta/saída sem dividir a célula com outro objeto.
+	void checkPlacement(const MapData& map, std::vector<MapMessage>& messages)
+	{
+		for (std::size_t i = 0; i < map.objects.size(); ++i)
+		{
+			const MapObject& object = map.objects[i];
+			if (!insideRow(map, object.col, object.row))
+			{
+				addMapError(messages, object.line, objectName(object) + " fora da grade (célula "
+					+ toString(object.col) + " " + toString(object.row) + "; a grade começa em 0 0)");
+				continue;
+			}
+			char cell = map.rows[static_cast<std::size_t>(object.row)][static_cast<std::size_t>(object.col)];
+			if (isMapWallCell(cell))
+			{
+				addMapError(messages, object.line, objectName(object) + " em cima de parede na "
+					+ cellName(map, object.col, object.row));
+				continue;
+			}
+			for (std::size_t j = 0; j < i; ++j)
+			{
+				const MapObject& other = map.objects[j];
+				if (other.col != object.col || other.row != object.row)
+					continue;
+				bool solid = object.kind == MapObject::Door || object.kind == MapObject::Exit
+					|| other.kind == MapObject::Door || other.kind == MapObject::Exit;
+				if (solid)
+					addMapError(messages, object.line, objectName(object) + " na mesma célula de "
+						+ objectName(other) + " (" + cellName(map, object.col, object.row) + "); porta e saída ocupam a célula inteira");
+				else if (object.kind != MapObject::Spawn || other.kind != MapObject::Spawn)
+					addMapWarning(messages, object.line, objectName(object) + " na mesma célula de "
+						+ objectName(other) + " (" + cellName(map, object.col, object.row) + ")");
+				break;
+			}
+		}
 	}
 
 	void checkRectangular(const MapData& map, std::vector<MapMessage>& messages)
@@ -62,15 +130,15 @@ namespace
 		}
 	}
 
-	// Flood fill a partir do spawn (portas e itens deixam passar; paredes e 'X' não).
-	// Avisa se uma célula andável encosta fora da grade (mapa aberto) e diz se algum 'X' é alcançável.
-	bool checkClosed(const MapData& map, std::vector<MapMessage>& messages)
+	// Flood fill a partir do spawn (portas e itens deixam passar; paredes e saída não).
+	// Avisa se uma célula andável encosta fora da grade (mapa aberto) e diz se alguma saída é alcançável.
+	bool checkClosed(const MapData& map, const std::vector<std::string>& cells, std::vector<MapMessage>& messages)
 	{
-		if (map.spawnCol < 0)
+		if (map.spawnCol < 0 || !insideRow(map, map.spawnCol, map.spawnRow))
 			return true;
-		std::vector<std::vector<bool> > seen(map.rows.size());
-		for (std::size_t row = 0; row < map.rows.size(); ++row)
-			seen[row].assign(map.rows[row].size(), false);
+		std::vector<std::vector<bool> > seen(cells.size());
+		for (std::size_t row = 0; row < cells.size(); ++row)
+			seen[row].assign(cells[row].size(), false);
 
 		std::vector<std::pair<int, int> > stack;
 		stack.push_back(std::make_pair(map.spawnCol, map.spawnRow));
@@ -93,14 +161,14 @@ namespace
 				{
 					if (!warnedOpen)
 						addMapWarning(messages, map.rowLines[static_cast<std::size_t>(row)],
-							"mapa aberto: dá para sair da grade pela " + cellName(col, row)
+							"mapa aberto: dá para sair da grade pela " + cellName(map, col, row)
 							+ " (feche com parede)");
 					warnedOpen = true;
 					continue;
 				}
 				std::size_t r = static_cast<std::size_t>(nr);
 				std::size_t c = static_cast<std::size_t>(nc);
-				char cell = map.rows[r][c];
+				char cell = cells[r][c];
 				if (isMapExitCell(cell))
 					exitReached = true;
 				if (seen[r][c] || isMapSolidCell(cell))
@@ -112,51 +180,49 @@ namespace
 		return exitReached;
 	}
 
-	// Primeira linha do arquivo onde a célula aparece (0 = não aparece).
-	int firstLineOf(const MapData& map, char symbol)
+	// Linha do primeiro objeto do tipo (porta: comum ou trancada). 0 = não há.
+	int firstObjectLine(const MapData& map, MapObject::Kind kind, bool locked)
 	{
-		for (std::size_t row = 0; row < map.rows.size(); ++row)
-			if (map.rows[row].find(symbol) != std::string::npos)
-				return map.rowLines[row];
+		for (std::size_t i = 0; i < map.objects.size(); ++i)
+		{
+			const MapObject& object = map.objects[i];
+			if (object.kind == kind && (kind != MapObject::Door || object.locked == locked))
+				return object.line;
+		}
 		return 0;
 	}
 
 	void checkDoors(const MapData& map, std::vector<MapMessage>& messages)
 	{
-		for (std::size_t row = 0; row < map.rows.size(); ++row)
+		for (std::size_t i = 0; i < map.objects.size(); ++i)
 		{
-			const std::string& cells = map.rows[row];
-			for (std::size_t col = 0; col < cells.size(); ++col)
-			{
-				if (isMapDoorCell(cells[col])
-					&& mapDoorAxis(map, static_cast<int>(col), static_cast<int>(row)) == DoorAxisNone)
-					addMapWarning(messages, map.rowLines[row], std::string("porta '") + cells[col]
-						+ "' sem paredes em dois lados opostos na "
-						+ cellName(static_cast<int>(col), static_cast<int>(row)));
-			}
+			const MapObject& object = map.objects[i];
+			if (object.kind != MapObject::Door || !insideRow(map, object.col, object.row))
+				continue;
+			if (mapDoorAxis(map, object.col, object.row) == DoorAxisNone)
+				addMapWarning(messages, object.line, std::string(object.locked ? "porta trancada" : "porta")
+					+ " sem paredes em dois lados opostos na " + cellName(map, object.col, object.row));
 		}
 	}
 
-	// Diretiva de textura opcional ('door', 'locked', 'exit'): usada sem linha, ou linha sem uso.
-	void checkObjectDirective(const MapData& map, char symbol, int directiveLine, const std::string& name,
-		const std::string& fallback, std::vector<MapMessage>& messages)
+	// Diretiva de textura opcional (porta, porta trancada, saída): usada sem linha, ou linha sem uso.
+	void checkObjectDirective(const MapData& map, int used, int directiveLine, const std::string& name,
+		const std::string& what, const std::string& fallback, std::vector<MapMessage>& messages)
 	{
-		int used = firstLineOf(map, symbol);
+		std::string directive = textureDirective(map, name);
 		if (used > 0 && directiveLine == 0)
-			addMapWarning(messages, used, std::string("'") + symbol + "' sem linha '" + name + " <id>'; usando "
-				+ fallback);
+			addMapWarning(messages, used, what + " sem linha '" + directive + " <id>'; usando " + fallback);
 		if (used == 0 && directiveLine > 0)
-			addMapWarning(messages, directiveLine, "'" + name + "' definido mas '" + std::string(1, symbol)
-				+ "' não aparece na grade");
+			addMapWarning(messages, directiveLine, "'" + directive + "' definido mas o mapa não tem " + what);
 	}
 
 	void checkExit(const MapData& map, bool exitReached, std::vector<MapMessage>& messages)
 	{
-		int exitLine = firstLineOf(map, 'X');
+		int exitLine = firstObjectLine(map, MapObject::Exit, false);
 		if (exitLine > 0 && !exitReached && map.spawnCol >= 0)
-			addMapWarning(messages, exitLine, "nenhum interruptor de saída 'X' é alcançável a partir do spawn");
+			addMapWarning(messages, exitLine, "nenhum interruptor de saída é alcançável a partir do spawn");
 		if (map.nextLine > 0 && exitLine == 0)
-			addMapWarning(messages, map.nextLine, "'next' definido mas o mapa não tem saída 'X'");
+			addMapWarning(messages, map.nextLine, "'next' definido mas o mapa não tem saída");
 		if (map.nextLine > 0)
 		{
 			std::ifstream next(map.nextMapPath.c_str());
@@ -170,66 +236,57 @@ namespace
 		return catalogs.textureIds && catalogs.textureIds->find(textureId) == catalogs.textureIds->end();
 	}
 
-	// Letras da grade: item (data/items.txt) ou inimigo (data/enemies.txt).
+	// Inimigos e itens da lista: nome no catálogo, sprite, arma e drop. Avisa uma vez por nome.
 	void checkObjects(const MapData& map, const MapCatalogs& catalogs, std::vector<MapMessage>& messages)
 	{
-		bool seen[26] = {false};
+		std::set<std::string> seen;
 		bool hasKey = false;
-		for (std::size_t row = 0; row < map.rows.size(); ++row)
+		for (std::size_t i = 0; i < map.objects.size(); ++i)
 		{
-			const std::string& cells = map.rows[row];
-			for (std::size_t col = 0; col < cells.size(); ++col)
+			const MapObject& object = map.objects[i];
+			if (object.kind == MapObject::Item && catalogs.items)
 			{
-				char cell = cells[col];
-				if (!isMapObjectCell(cell) || seen[cell - 'A'])
+				const ItemDef* item = findItemByName(*catalogs.items, object.name);
+				if (item && item->effect == ItemDef::Key)
+					hasKey = true;
+				if (!seen.insert("i" + object.name).second)
 					continue;
-				seen[cell - 'A'] = true;
-				int line = map.rowLines[row];
-
-				const ItemDef* item = 0;
-				const EnemyDef* enemy = 0;
-				if (catalogs.items)
+				if (!item)
 				{
-					std::map<char, ItemDef>::const_iterator it = catalogs.items->find(cell);
-					if (it != catalogs.items->end())
-						item = &it->second;
+					addMapWarning(messages, object.line, "item '" + object.name
+						+ "' não existe em data/items.txt; ignorado");
+					continue;
 				}
-				if (catalogs.enemies)
+				if (missingTexture(catalogs, item->textureId))
+					addMapWarning(messages, object.line, "textura " + toString(item->textureId)
+						+ " do item '" + item->name + "' não existe no catálogo de texturas");
+				if (item->effect == ItemDef::Weapon && catalogs.weapons
+					&& catalogs.weapons->find(item->amount) == catalogs.weapons->end())
+					addMapWarning(messages, object.line, "item '" + item->name + "' dá a arma do slot "
+						+ toString(item->amount) + ", que não existe em data/weapons.txt");
+			}
+			else if (object.kind == MapObject::Enemy && catalogs.enemies)
+			{
+				if (!seen.insert("e" + object.name).second)
+					continue;
+				const EnemyDef* enemy = findEnemyByName(*catalogs.enemies, object.name);
+				if (!enemy)
 				{
-					std::map<char, EnemyDef>::const_iterator it = catalogs.enemies->find(cell);
-					if (it != catalogs.enemies->end())
-						enemy = &it->second;
+					addMapWarning(messages, object.line, "inimigo '" + object.name
+						+ "' não existe em data/enemies.txt; ignorado");
+					continue;
 				}
-
-				if (item)
-				{
-					if (item->effect == ItemDef::Key)
-						hasKey = true;
-					if (missingTexture(catalogs, item->textureId))
-						addMapWarning(messages, line, "textura " + toString(item->textureId)
-							+ " do item '" + item->name + "' não existe no catálogo de texturas");
-					if (item->effect == ItemDef::Weapon && catalogs.weapons
-						&& catalogs.weapons->find(item->amount) == catalogs.weapons->end())
-						addMapWarning(messages, line, "item '" + item->name + "' dá a arma do slot "
-							+ toString(item->amount) + ", que não existe em data/weapons.txt");
-				}
-				else if (enemy)
-				{
-					if (missingTexture(catalogs, enemy->textureId))
-						addMapWarning(messages, line, "textura " + toString(enemy->textureId)
-							+ " do inimigo '" + enemy->name + "' não existe no catálogo de texturas");
-					if (enemy->drop != '\0' && catalogs.items && catalogs.items->find(enemy->drop) == catalogs.items->end())
-						addMapWarning(messages, line, "drop '" + std::string(1, enemy->drop) + "' do inimigo '"
-							+ enemy->name + "' não existe no catálogo de itens");
-				}
-				else if (catalogs.items || catalogs.enemies)
-					addMapWarning(messages, line, std::string("letra '") + cell
-						+ "' não é item nem inimigo nos catálogos; a célula fica vazia");
+				if (missingTexture(catalogs, enemy->textureId))
+					addMapWarning(messages, object.line, "textura " + toString(enemy->textureId)
+						+ " do inimigo '" + enemy->name + "' não existe no catálogo de texturas");
+				if (enemy->drop != '\0' && catalogs.items && catalogs.items->find(enemy->drop) == catalogs.items->end())
+					addMapWarning(messages, object.line, "drop '" + std::string(1, enemy->drop) + "' do inimigo '"
+						+ enemy->name + "' não existe no catálogo de itens");
 			}
 		}
-		int locked = firstLineOf(map, 'L');
+		int locked = firstObjectLine(map, MapObject::Door, true);
 		if (catalogs.items && locked > 0 && !hasKey)
-			addMapWarning(messages, locked, "porta trancada 'L' sem nenhuma chave no mapa");
+			addMapWarning(messages, locked, "porta trancada sem nenhuma chave no mapa");
 	}
 
 	void checkSymbols(const MapData& map, std::vector<MapMessage>& messages)
@@ -290,11 +347,11 @@ namespace
 		checkTextureId(known, map.floorTexture, map.floorLine, "'floor'", messages);
 		checkTextureId(known, map.ceilingTexture, map.ceilingLine, "'ceiling'", messages);
 		if (map.doorLine > 0)
-			checkTextureId(known, map.doorTexture, map.doorLine, "'door'", messages);
+			checkTextureId(known, map.doorTexture, map.doorLine, "'" + textureDirective(map, "door") + "'", messages);
 		if (map.lockedLine > 0)
-			checkTextureId(known, map.lockedTexture, map.lockedLine, "'locked'", messages);
+			checkTextureId(known, map.lockedTexture, map.lockedLine, "'" + textureDirective(map, "locked") + "'", messages);
 		if (map.exitLine > 0)
-			checkTextureId(known, map.exitTexture, map.exitLine, "'exit'", messages);
+			checkTextureId(known, map.exitTexture, map.exitLine, "'" + textureDirective(map, "exit") + "'", messages);
 	}
 }
 
@@ -302,18 +359,62 @@ MapCatalogs::MapCatalogs()
 	: textureIds(0), items(0), enemies(0), weapons(0)
 {}
 
+void resolveMapObjects(MapData& map, const MapCatalogs& catalogs, std::vector<MapMessage>& messages)
+{
+	if (!catalogs.items && !catalogs.enemies)
+		return;
+	bool warned[26] = {false};
+	std::vector<MapObject> kept;
+	for (std::size_t i = 0; i < map.objects.size(); ++i)
+	{
+		MapObject object = map.objects[i];
+		if (object.kind == MapObject::Symbol)
+		{
+			char symbol = object.symbol;
+			std::map<char, ItemDef>::const_iterator item;
+			std::map<char, EnemyDef>::const_iterator enemy;
+			if (catalogs.items && (item = catalogs.items->find(symbol)) != catalogs.items->end())
+			{
+				object.kind = MapObject::Item;
+				object.name = item->second.name;
+			}
+			else if (catalogs.enemies && (enemy = catalogs.enemies->find(symbol)) != catalogs.enemies->end())
+			{
+				object.kind = MapObject::Enemy;
+				object.name = enemy->second.name;
+			}
+			else
+			{
+				if (symbol >= 'A' && symbol <= 'Z' && !warned[symbol - 'A'])
+					addMapWarning(messages, object.line, std::string("letra '") + symbol
+						+ "' não é item nem inimigo nos catálogos; a célula fica vazia");
+				if (symbol >= 'A' && symbol <= 'Z')
+					warned[symbol - 'A'] = true;
+				continue;
+			}
+		}
+		kept.push_back(object);
+	}
+	map.objects = kept;
+}
+
 bool validateMap(const MapData& map, const MapCatalogs& catalogs, std::vector<MapMessage>& messages)
 {
 	std::size_t before = messages.size();
+	std::vector<std::string> cells = mapCells(map);
 	checkSpawns(map, messages);
+	checkPlacement(map, messages);
 	checkRectangular(map, messages);
-	bool exitReached = checkClosed(map, messages);
+	bool exitReached = checkClosed(map, cells, messages);
 	checkSymbols(map, messages);
 	checkDoors(map, messages);
-	checkObjectDirective(map, 'D', map.doorLine, "door", "a textura de '#'", messages);
-	checkObjectDirective(map, 'L', map.lockedLine, "locked",
-		map.doorLine > 0 ? "a textura de 'door'" : "a textura de '#'", messages);
-	checkObjectDirective(map, 'X', map.exitLine, "exit", "a textura de '#'", messages);
+	int doorUsed = firstObjectLine(map, MapObject::Door, false);
+	int lockedUsed = firstObjectLine(map, MapObject::Door, true);
+	checkObjectDirective(map, doorUsed, map.doorLine, "door", "porta", "a textura de '#'", messages);
+	checkObjectDirective(map, lockedUsed, map.lockedLine, "locked", "porta trancada",
+		map.doorLine > 0 ? "a textura de '" + textureDirective(map, "door") + "'" : "a textura de '#'", messages);
+	checkObjectDirective(map, firstObjectLine(map, MapObject::Exit, false), map.exitLine, "exit", "saída",
+		"a textura de '#'", messages);
 	checkExit(map, exitReached, messages);
 	checkObjects(map, catalogs, messages);
 	if (catalogs.textureIds)
