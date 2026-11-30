@@ -70,4 +70,4 @@ C++14, SDL2 (sistema, via `make deps`), glad e stb_image (em `include/`/`src/`),
 
 ## Editor de mapas
 
-`wolf-editor` é um segundo executável (`src/editor/`, lista `EDITOR_FILES` no `Makefile`). Ele usa a mesma biblioteca de mapa (`src/map/`), `Window`, `TextureCatalog`, `Shader`, `Mesh` e `PixelText`, mas tem a sua própria entrada (`EditorInput`), sem ECS nem `Scene`. A edição fica em `EditorDocument`, sem SDL e testado por `tests/editor_test.cpp`. Detalhes em [04](04-editor.md).
+`wolf-editor` é um segundo executável (`src/editor/`, lista `EDITOR_FILES` no `Makefile`). Ele usa a mesma biblioteca de mapa (`src/map/`), `Window`, `TextureCatalog`, `Shader`, `Mesh` e `PixelText`, mas tem a sua própria entrada (`EditorInput`), sem ECS nem `Scene`. A edição fica em `EditorDocument`, sem SDL e testado por `tests/editor_test.cpp`, assim como a importação de texturas (`EditorFiles`: copiar a imagem e acrescentar a linha no `data/textures.txt`; o `TextureCatalog::add` carrega a textura nova sem reler o catálogo). Detalhes em [04](04-editor.md).

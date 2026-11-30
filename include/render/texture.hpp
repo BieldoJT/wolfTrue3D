@@ -30,6 +30,8 @@ class TextureCatalog
 
 	public:
 		bool load(const std::string& catalogPath);
+		// Carrega uma textura nova sem reler o catálogo (o editor usa ao importar). false se a imagem não abre.
+		bool add(int textureId, const std::string& path);
 		Texture* find(int textureId) const;
 		std::set<int> ids() const;
 };

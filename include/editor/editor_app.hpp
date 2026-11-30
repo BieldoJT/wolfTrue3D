@@ -12,6 +12,7 @@
 # include "render/texture.hpp"
 
 # include <map>
+# include <memory>
 # include <set>
 # include <string>
 # include <vector>
@@ -26,7 +27,7 @@ class EditorApp
 
 	private:
 		enum Tool { ToolBrush, ToolRect, ToolFill, ToolPicker };
-		enum Dialog { DialogNone, DialogOpen, DialogSaveAs, DialogDiscard, DialogOverwrite };
+		enum Dialog { DialogNone, DialogOpen, DialogSaveAs, DialogDiscard, DialogOverwrite, DialogImport };
 		enum Focus { FocusNone, FocusName, FocusSaveName };
 
 		// Item da paleta: célula da grade ou objeto da lista.
@@ -57,6 +58,10 @@ class EditorApp
 		std::map<int, WeaponDef> weapons;
 		std::set<int> textureIds;
 		std::vector<int> textureList;
+		std::map<int, std::string> texturePaths;	// catálogo de texturas (id -> arquivo)
+		// Diálogo IMPORTAR: imagens de images/ fora do catálogo e as miniaturas já carregadas.
+		std::vector<std::string> importFiles;
+		std::map<std::string, std::unique_ptr<Texture> > previews;
 		MapCatalogs catalogs;
 		std::string mapsFolder;
 
@@ -111,6 +116,10 @@ class EditorApp
 		bool saveTo(const std::string& path);
 		void save();
 		void testInGame();
+		// Importar texturas: abrir o diálogo, registrar uma imagem de images/ e copiar um arquivo solto na janela.
+		void openImport();
+		bool registerTexture(const std::string& imagePath);
+		void importDropped(const std::string& path);
 		void requestAction(const std::string& action);
 		void doAction(const std::string& action);
 		void setStatus(const std::string& text, UiColor color);

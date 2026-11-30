@@ -1,11 +1,19 @@
 // Testes do documento do editor (sem SDL/OpenGL). Rodado pelo `make test`.
 #include "editor/editor_document.hpp"
+#include "editor/editor_files.hpp"
+#include "map/catalog.hpp"
 #include "map/map_parser.hpp"
 #include "map/map_validator.hpp"
 #include "map/map_writer.hpp"
 
+#include <cstdio>
+#include <fstream>
 #include <iostream>
+#include <iterator>
 #include <sstream>
+#include <sys/stat.h>
+#include <sys/types.h>
+#include <unistd.h>
 
 namespace
 {
@@ -127,6 +135,71 @@ namespace
 		check(!doc.modified(), "salvar limpa a marca");
 	}
 
+	std::string fileText(const std::string& path)
+	{
+		std::ifstream file(path.c_str(), std::ios::binary);
+		return std::string(std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>());
+	}
+
+	void writeFile(const std::string& path, const std::string& text)
+	{
+		std::ofstream file(path.c_str(), std::ios::binary);
+		file << text;
+	}
+
+	void testImport()
+	{
+		// Pasta temporária dentro de tests/ (apagada no fim).
+		const std::string dir = "tests/.tmp-import";
+		const std::string images = dir + "/images";
+		mkdir(dir.c_str(), 0755);
+		mkdir(images.c_str(), 0755);
+		std::remove((images + "/minha_parede.png").c_str());
+		std::remove((images + "/minha_parede-2.png").c_str());
+		std::remove((images + "/ja.png").c_str());
+
+		std::set<int> ids;
+		check(EditorFiles::nextTextureId(ids) == 1, "catálogo vazio começa no id 1");
+		ids.insert(3);
+		ids.insert(15);
+		check(EditorFiles::nextTextureId(ids) == 16, "id novo é o maior + 1");
+
+		check(EditorFiles::isImageName("a.PNG") && EditorFiles::isImageName("b.jpeg") && !EditorFiles::isImageName("c.txt")
+			&& !EditorFiles::isImageName("png"), "reconhece extensões de imagem");
+		check(EditorFiles::cleanFileName("Minha Parede É.PNG") == "minha_parede_e.png", "nome limpo sem espaço e acento");
+
+		const std::string catalog = dir + "/textures.txt";
+		writeFile(catalog, "// comentário do criador\n1 images/a.png");	// sem quebra no fim
+		check(EditorFiles::appendTextureEntry(catalog, 2, "images/b.png"), "acrescenta linha no catálogo");
+		check(fileText(catalog) == "// comentário do criador\n1 images/a.png\n2 images/b.png\n",
+			"o catálogo mantém o que tinha e ganha a linha no fim");
+		std::map<int, std::string> read;
+		std::vector<MapMessage> messages;
+		check(readTextureCatalog(catalog, read, messages) && read.size() == 2 && read[2] == "images/b.png",
+			"o catálogo continua válido");
+
+		const std::string source = dir + "/Minha Parede.png";
+		writeFile(source, "imagem A");
+		std::string first = EditorFiles::importCopy(source, images);
+		check(first == images + "/minha_parede.png" && fileText(first) == "imagem A", "copia com o nome limpo");
+		check(EditorFiles::importCopy(source, images) == first, "a mesma imagem de novo não duplica");
+		writeFile(source, "imagem B");
+		std::string second = EditorFiles::importCopy(source, images);
+		check(second == images + "/minha_parede-2.png" && fileText(second) == "imagem B", "nome ocupado ganha sufixo -2");
+		writeFile(images + "/ja.png", "dentro");
+		check(EditorFiles::importCopy(images + "/ja.png", images) == images + "/ja.png", "imagem que já está na pasta fica");
+		std::vector<std::string> listed = EditorFiles::listImages(images);
+		check(listed.size() == 3 && listed[0] == "ja.png", "lista as imagens da pasta em ordem");
+
+		std::remove(first.c_str());
+		std::remove(second.c_str());
+		std::remove((images + "/ja.png").c_str());
+		std::remove(source.c_str());
+		std::remove(catalog.c_str());
+		rmdir(images.c_str());
+		rmdir(dir.c_str());
+	}
+
 	void testRoundTrip()
 	{
 		EditorDocument doc;
@@ -158,6 +231,7 @@ int main()
 	testResize();
 	testUndo();
 	testRoundTrip();
+	testImport();
 	if (failures > 0)
 	{
 		std::cout << failures << " de " << checks << " verificações do editor falharam." << std::endl;

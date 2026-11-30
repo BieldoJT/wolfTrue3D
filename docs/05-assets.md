@@ -23,6 +23,8 @@ Princípio: **adicionar conteúdo = colocar um arquivo + uma linha num catálogo
 
 Mapas referenciam o **id**, nunca o caminho. Ids são estáveis: não renumerar.
 
+O editor registra texturas sozinho (IMPORTAR, ou arrastar a imagem para a janela; ver [04](04-editor.md)): ele acrescenta a linha com o próximo id no fim do arquivo.
+
 ## Catálogo de itens (existente)
 
 `data/items.txt`: uma linha por item coletável, `símbolo nome textura efeito quantidade`.
@@ -128,4 +130,4 @@ Os sons de `sounds/` também são **sintetizados por código**: `python3 scripts
 
 ## Futuro
 
-Importar texturas do próprio jogador pela UI do editor, e depois sons (hoje entram pelo catálogo, sem editor) e modelos. Fora da v1.
+Importar sons (hoje entram pelo catálogo, sem editor) e modelos pela UI do editor. Fora da v1.

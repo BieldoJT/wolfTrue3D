@@ -1,7 +1,35 @@
 #include "editor/editor_files.hpp"
 
+#include "map/map_files.hpp"
+
+#include <dirent.h>
+
+#include <algorithm>
 #include <cstdlib>
+#include <fstream>
 #include <iostream>
+#include <sstream>
+#include <iterator>
+
+namespace
+{
+	std::string lower(std::string text)
+	{
+		for (std::size_t i = 0; i < text.size(); ++i)
+			if (text[i] >= 'A' && text[i] <= 'Z')
+				text[i] = static_cast<char>(text[i] - 'A' + 'a');
+		return text;
+	}
+
+	bool readAll(const std::string& path, std::string& out)
+	{
+		std::ifstream file(path.c_str(), std::ios::binary);
+		if (!file)
+			return false;
+		out.assign(std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>());
+		return true;
+	}
+}
 
 namespace EditorFiles
 {
@@ -36,5 +64,122 @@ namespace EditorFiles
 			return true;
 		}
 		return std::system(command.c_str()) == 0;
+	}
+
+	bool isImageName(const std::string& name)
+	{
+		std::size_t dot = name.find_last_of('.');
+		if (dot == std::string::npos || dot == 0)
+			return false;
+		std::string ext = lower(name.substr(dot + 1));
+		return ext == "png" || ext == "jpg" || ext == "jpeg" || ext == "bmp" || ext == "tga";
+	}
+
+	std::vector<std::string> listImages(const std::string& folder)
+	{
+		std::vector<std::string> out;
+		DIR* dir = opendir(folder.c_str());
+		if (!dir)
+			return out;
+		while (dirent* entry = readdir(dir))
+		{
+			std::string name = entry->d_name;
+			if (!name.empty() && name[0] != '.' && isImageName(name))
+				out.push_back(name);
+		}
+		closedir(dir);
+		std::sort(out.begin(), out.end());
+		return out;
+	}
+
+	int nextTextureId(const std::set<int>& ids)
+	{
+		return ids.empty() ? 1 : *ids.rbegin() + 1;
+	}
+
+	bool appendTextureEntry(const std::string& catalogPath, int id, const std::string& imagePath)
+	{
+		std::string current;
+		readAll(catalogPath, current);	// catálogo ausente: cria
+		std::ofstream file(catalogPath.c_str(), std::ios::binary | std::ios::app);
+		if (!file)
+			return false;
+		if (!current.empty() && current[current.size() - 1] != '\n')
+			file << "\n";
+		file << id << " " << imagePath << "\n";
+		return static_cast<bool>(file);
+	}
+
+	std::string cleanFileName(const std::string& name)
+	{
+		std::string out;
+		for (std::size_t i = 0; i < name.size(); ++i)
+		{
+			unsigned char c = static_cast<unsigned char>(name[i]);
+			if (c == 0xC3 && i + 1 < name.size())
+			{
+				// Acentos do português (UTF-8 C3 xx): vira a letra sem acento.
+				unsigned char d = static_cast<unsigned char>(name[i + 1]) & 0x1F;
+				++i;
+				if (d <= 0x05) out += 'a';
+				else if (d == 0x07) out += 'c';
+				else if (d >= 0x08 && d <= 0x0B) out += 'e';
+				else if (d >= 0x0C && d <= 0x0F) out += 'i';
+				else if (d == 0x11) out += 'n';
+				else if (d >= 0x12 && d <= 0x16) out += 'o';
+				else if (d >= 0x19 && d <= 0x1C) out += 'u';
+				else out += '_';
+				continue;
+			}
+			if (c >= 0x80)
+			{
+				while (i + 1 < name.size() && (static_cast<unsigned char>(name[i + 1]) & 0xC0) == 0x80)
+					++i;
+				out += '_';
+				continue;
+			}
+			char ch = static_cast<char>(c);
+			if (ch >= 'A' && ch <= 'Z')
+				ch = static_cast<char>(ch - 'A' + 'a');
+			bool ok = (ch >= 'a' && ch <= 'z') || (ch >= '0' && ch <= '9') || ch == '-' || ch == '_' || ch == '.';
+			out += ok ? ch : '_';
+		}
+		if (out.empty() || out[0] == '.')
+			out = "imagem" + out;
+		return out;
+	}
+
+	std::string importCopy(const std::string& source, const std::string& folder)
+	{
+		std::string data;
+		if (!readAll(source, data) || data.empty())
+			return "";
+		std::string prefix = folder;
+		if (!prefix.empty() && prefix[prefix.size() - 1] != '/')
+			prefix += "/";
+		std::string clean = cleanFileName(MapFiles::fileOf(source));
+		std::size_t dot = clean.find_last_of('.');
+		std::string stem = dot == std::string::npos ? clean : clean.substr(0, dot);
+		std::string ext = dot == std::string::npos ? "" : lower(clean.substr(dot));
+		for (int n = 1; n < 1000; ++n)
+		{
+			std::ostringstream name;
+			name << prefix << stem;
+			if (n > 1)
+				name << "-" << n;
+			name << ext;
+			std::string target = name.str();
+			std::string existing;
+			if (readAll(target, existing))
+			{
+				if (existing == data)
+					return target;	// a mesma imagem já está na pasta
+				continue;
+			}
+			std::ofstream out(target.c_str(), std::ios::binary);
+			out << data;
+			return out ? target : std::string();
+		}
+		return "";
 	}
 }

@@ -123,11 +123,12 @@ BALLISTICS_TEST = tests/ballistics_test
 $(BALLISTICS_TEST): tests/ballistics_test.cpp $(SRC_DIR)/game/ballistics.cpp include/game/ballistics.hpp
 	$(COMPILER) $(CXXFLAGS) -Wall -Wextra -Iinclude -Ithird_party/glm tests/ballistics_test.cpp $(SRC_DIR)/game/ballistics.cpp -o $(BALLISTICS_TEST)
 
-# Testes do documento do editor (pintar, objetos, desfazer, gravar), sem SDL/OpenGL.
+# Testes do documento do editor (pintar, objetos, desfazer, gravar) e da importação de texturas, sem SDL/OpenGL.
 EDITOR_TEST = tests/editor_test
+EDITOR_TEST_SRC = $(SRC_DIR)/editor/editor_document.cpp $(SRC_DIR)/editor/editor_files.cpp
 
-$(EDITOR_TEST): tests/editor_test.cpp $(SRC_DIR)/editor/editor_document.cpp include/editor/editor_document.hpp $(MAP_SRC)
-	$(COMPILER) $(CXXFLAGS) -Wall -Wextra -Iinclude tests/editor_test.cpp $(SRC_DIR)/editor/editor_document.cpp $(MAP_SRC) -o $(EDITOR_TEST)
+$(EDITOR_TEST): tests/editor_test.cpp $(EDITOR_TEST_SRC) include/editor/editor_document.hpp include/editor/editor_files.hpp $(MAP_SRC)
+	$(COMPILER) $(CXXFLAGS) -Wall -Wextra -Iinclude tests/editor_test.cpp $(EDITOR_TEST_SRC) $(MAP_SRC) -o $(EDITOR_TEST)
 
 test: $(MAPCHECK) $(BALLISTICS_TEST) $(EDITOR_TEST)
 	./$(BALLISTICS_TEST)

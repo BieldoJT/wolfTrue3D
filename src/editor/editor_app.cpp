@@ -5,6 +5,7 @@
 #include "map/map_writer.hpp"
 
 #include <glad/glad.h>
+#include "stb_image.h"
 
 #include <algorithm>
 #include <cmath>
@@ -20,6 +21,7 @@ namespace
 	const char* ENEMY_CATALOG = "data/enemies.txt";
 	const char* WEAPON_CATALOG = "data/weapons.txt";
 	const char* TEST_FILE = ".editor-teste.txt";
+	const char* IMAGES_FOLDER = "images/";
 
 	const int TOP_H = 36;
 	const int STATUS_H = 24;
@@ -115,6 +117,7 @@ void EditorApp::loadCatalogs()
 	printMapMessages(std::cerr, "data/", messages);
 	if (!ok)
 		throw std::runtime_error("Catálogo com erro em data/");
+	this->texturePaths = catalog;
 	this->textureIds = catalogIds(catalog);
 	this->textureList.assign(this->textureIds.begin(), this->textureIds.end());
 	this->catalogs.textureIds = &this->textureIds;
@@ -269,6 +272,105 @@ void EditorApp::testInGame()
 		this->setStatus("JOGO ABERTO COM " + path, UiColors::OK);
 	else
 		this->setStatus("NAO FOI POSSIVEL ABRIR O JOGO (COMPILE COM MAKE)", UiColors::ERROR);
+}
+
+void EditorApp::openImport()
+{
+	// Imagens de images/ que nenhuma linha do catálogo usa ainda.
+	std::set<std::string> used;
+	for (std::map<int, std::string>::const_iterator it = this->texturePaths.begin(); it != this->texturePaths.end(); ++it)
+		used.insert(it->second);
+	this->importFiles.clear();
+	std::vector<std::string> files = EditorFiles::listImages(IMAGES_FOLDER);
+	for (std::size_t i = 0; i < files.size(); ++i)
+		if (used.find(IMAGES_FOLDER + files[i]) == used.end())
+			this->importFiles.push_back(files[i]);
+	this->listScroll = 0;
+	this->dialogMessages.clear();
+	this->dialog = DialogImport;
+}
+
+bool EditorApp::registerTexture(const std::string& imagePath)
+{
+	for (std::map<int, std::string>::const_iterator it = this->texturePaths.begin(); it != this->texturePaths.end(); ++it)
+		if (it->second == imagePath)
+		{
+			this->setStatus("ESSA IMAGEM JA E A TEXTURA " + toText(it->first), UiColors::WARNING);
+			return false;
+		}
+	int id = EditorFiles::nextTextureId(this->textureIds);
+	// Carrega antes de gravar: imagem que não abre não entra no catálogo.
+	if (!this->textures.add(id, imagePath))
+	{
+		this->setStatus("NAO FOI POSSIVEL ABRIR A IMAGEM " + MapFiles::fileOf(imagePath), UiColors::ERROR);
+		return false;
+	}
+	if (!EditorFiles::appendTextureEntry(TEXTURE_CATALOG, id, imagePath))
+	{
+		this->setStatus(std::string("NAO FOI POSSIVEL GRAVAR ") + TEXTURE_CATALOG, UiColors::ERROR);
+		return false;
+	}
+	this->texturePaths[id] = imagePath;
+	this->textureIds.insert(id);
+	this->textureList.assign(this->textureIds.begin(), this->textureIds.end());
+	this->previews.erase(MapFiles::fileOf(imagePath));
+
+	// Parede escolhida na paleta passa a usar a textura nova (um passo do desfazer).
+	std::string applied;
+	const PaletteEntry& entry = this->palette[static_cast<std::size_t>(this->selected)];
+	if (entry.isCell && (entry.cell == '#' || (entry.cell >= '1' && entry.cell <= '9')))
+	{
+		this->doc.begin();
+		MapData& edit = this->doc.edit();
+		if (entry.cell == '#')
+		{
+			edit.wallTexture = id;
+			edit.wallLine = 1;
+		}
+		else
+		{
+			edit.symbolTextures[entry.cell - '1'] = id;
+			edit.symbolLines[entry.cell - '1'] = 1;
+		}
+		applied = std::string(" NA PAREDE ") + entry.cell;
+	}
+
+	// Avisos: a importação acontece, mas parede fica melhor quadrada e em potência de 2 (docs/05).
+	const Texture* texture = this->textures.find(id);
+	int w = texture ? texture->width() : 0;
+	int h = texture ? texture->height() : 0;
+	bool pow2 = w > 0 && (w & (w - 1)) == 0;
+	std::string warning;
+	if (w != h)
+		warning = " (AVISO: " + toText(w) + "X" + toText(h) + " NAO E QUADRADA)";
+	else if (!pow2)
+		warning = " (AVISO: " + toText(w) + "X" + toText(h) + ", USE 64 OU 128)";
+	else if (imagePath.find(' ') != std::string::npos)
+		warning = " (AVISO: NOME COM ESPACO)";
+	this->setStatus("TEXTURA " + toText(id) + " IMPORTADA" + applied + warning,
+		warning.empty() ? UiColors::OK : UiColors::WARNING);
+	return true;
+}
+
+void EditorApp::importDropped(const std::string& path)
+{
+	std::string file = MapFiles::fileOf(path);
+	int w = 0;
+	int h = 0;
+	int channels = 0;
+	if (!EditorFiles::isImageName(file) || !stbi_info(path.c_str(), &w, &h, &channels))
+	{
+		this->setStatus("SO DA PARA IMPORTAR IMAGENS PNG, JPG, BMP OU TGA: " + file, UiColors::ERROR);
+		return;
+	}
+	std::string copy = EditorFiles::importCopy(path, IMAGES_FOLDER);
+	if (copy.empty())
+	{
+		this->setStatus(std::string("NAO FOI POSSIVEL COPIAR PARA ") + IMAGES_FOLDER, UiColors::ERROR);
+		return;
+	}
+	if (this->registerTexture(copy) && this->dialog == DialogImport)
+		this->openImport();
 }
 
 void EditorApp::requestAction(const std::string& action)
@@ -473,6 +575,8 @@ void EditorApp::handleKeys()
 		}
 		else if (key == SDLK_s)
 			this->save();
+		else if (key == SDLK_i)
+			this->openImport();
 		return;
 	}
 	if (key == SDLK_F5)
@@ -671,10 +775,10 @@ void EditorApp::drawTopBar(const UiRect& area)
 {
 	this->ui.fill(area, UiColors::PANEL_DARK);
 	struct Item { const char* label; int id; };
-	const Item items[7] = {{"NOVO", 0}, {"ABRIR", 1}, {"SALVAR", 2}, {"SALVAR COMO", 3},
-		{"DESFAZER", 4}, {"REFAZER", 5}, {"TESTAR", 6}};
+	const Item items[8] = {{"NOVO", 0}, {"ABRIR", 1}, {"SALVAR", 2}, {"SALVAR COMO", 3},
+		{"DESFAZER", 4}, {"REFAZER", 5}, {"TESTAR", 6}, {"IMPORTAR", 7}};
 	int x = 6;
-	for (int i = 0; i < 7; ++i)
+	for (int i = 0; i < 8; ++i)
 	{
 		int w = this->ui.textWidth(items[i].label) + 20;
 		bool enabled = true;
@@ -702,6 +806,7 @@ void EditorApp::drawTopBar(const UiRect& area)
 				case 4: this->doc.undo(); break;
 				case 5: this->doc.redo(); break;
 				case 6: this->testInGame(); break;
+				case 7: this->openImport(); break;
 			}
 		}
 		x += w + 6;
@@ -921,8 +1026,9 @@ void EditorApp::drawRight(const UiRect& area)
 		this->newDir = dirs[(index + dirStep + 5) % 5];
 	}
 	y += ROW + 4;
-	const char* hints[5] = {"R: GIRA O OBJETO", "BOTAO DIREITO: APAGA", "RODA: ZOOM", "MEIO/ESPACO: MOVE", "F5: TESTAR NO JOGO"};
-	for (int i = 0; i < 5; ++i)
+	const char* hints[6] = {"R: GIRA O OBJETO", "BOTAO DIREITO: APAGA", "RODA: ZOOM", "MEIO/ESPACO: MOVE", "F5: TESTAR NO JOGO",
+		"CTRL+I: IMPORTAR"};
+	for (int i = 0; i < 6; ++i)
 	{
 		this->ui.text(hints[i], x, y, UiColors::TEXT_DIM, w);
 		y += 18;
@@ -1126,6 +1232,8 @@ void EditorApp::drawDialog()
 		box = rect(w / 2 - 240, h / 2 - 70, 480, 140);
 	if (this->dialog == DialogSaveAs)
 		box = rect(w / 2 - 240, h / 2 - 80, 480, 160);
+	if (this->dialog == DialogImport)
+		box = rect(w / 2 - 300, h / 2 - 230, 600, 460);
 	this->ui.fill(box, UiColors::PANEL);
 	this->ui.outline(box, UiColors::BUTTON_HOVER, 2);
 	int x = box.x + 16;
@@ -1156,6 +1264,58 @@ void EditorApp::drawDialog()
 		for (std::size_t i = 0; i < this->dialogMessages.size() && i < 2; ++i)
 			this->ui.text(this->dialogMessages[i], x, my + static_cast<int>(i) * 16, UiColors::ERROR, box.w - 32);
 		if (this->ui.button(rect(box.x + box.w - 136, box.y + box.h - 34, 120, 26), "CANCELAR"))
+			this->dialog = DialogNone;
+	}
+	else if (this->dialog == DialogImport)
+	{
+		this->ui.text("IMPORTAR TEXTURA DE IMAGES/", x, y, UiColors::TEXT);
+		y += 22;
+		this->ui.text("CLIQUE PARA REGISTRAR EM DATA/TEXTURES.TXT", x, y, UiColors::TEXT_DIM, box.w - 32);
+		y += 24;
+		const int rowH = 52;
+		UiRect list = rect(x, y, box.w - 32, rowH * 6 + 8);
+		this->ui.fill(list, UiColors::PANEL_DARK);
+		if (this->ui.hover(list) && this->input.wheel != 0)
+			this->listScroll = std::max(0, this->listScroll - this->input.wheel);
+		int visible = (list.h - 8) / rowH;
+		this->listScroll = std::min(this->listScroll, std::max(0, static_cast<int>(this->importFiles.size()) - visible));
+		std::string chosen;
+		for (int i = 0; i < visible; ++i)
+		{
+			std::size_t index = static_cast<std::size_t>(i + this->listScroll);
+			if (index >= this->importFiles.size())
+				break;
+			const std::string& file = this->importFiles[index];
+			UiRect line = rect(list.x + 4, list.y + 4 + i * rowH, list.w - 8, rowH - 4);
+			this->ui.fill(line, this->ui.hover(line) ? UiColors::BUTTON_HOVER : UiColors::BUTTON);
+			// Miniatura carregada na primeira vez que aparece.
+			std::map<std::string, std::unique_ptr<Texture> >::iterator preview = this->previews.find(file);
+			if (preview == this->previews.end())
+			{
+				std::unique_ptr<Texture> texture(new Texture());
+				if (!texture->loadFromFile(IMAGES_FOLDER + file))
+					texture.reset();
+				preview = this->previews.insert(std::make_pair(file, std::move(texture))).first;
+			}
+			const Texture* texture = preview->second.get();
+			if (texture)
+				this->ui.texture(texture, 0, 1, rect(line.x + 4, line.y + 2, line.h - 4, line.h - 4));
+			int tx = line.x + line.h + 8;
+			this->ui.text(file, tx, line.y + 8, UiColors::TEXT, line.w - (tx - line.x) - 8);
+			std::string size = texture ? toText(texture->width()) + "X" + toText(texture->height()) : "NAO ABRE";
+			this->ui.text(size, tx, line.y + 26, texture ? UiColors::TEXT_DIM : UiColors::ERROR);
+			if (texture && this->ui.clicked(line))
+				chosen = IMAGES_FOLDER + file;
+		}
+		if (this->importFiles.empty())
+			this->ui.text("TODAS AS IMAGENS JA ESTAO NO CATALOGO", list.x + 8, list.y + 8, UiColors::TEXT_DIM,
+				list.w - 16);
+		int my = list.y + list.h + 8;
+		this->ui.text("DE OUTRA PASTA: ARRASTE A IMAGEM PARA", x, my, UiColors::TEXT_DIM, box.w - 32);
+		this->ui.text("A JANELA (ELA E COPIADA PARA IMAGES/)", x, my + 16, UiColors::TEXT_DIM, box.w - 32);
+		if (this->ui.button(rect(box.x + box.w - 136, box.y + box.h - 34, 120, 26), "FECHAR"))
+			this->dialog = DialogNone;
+		if (!chosen.empty() && this->registerTexture(chosen))
 			this->dialog = DialogNone;
 	}
 	else if (this->dialog == DialogSaveAs)
@@ -1219,6 +1379,10 @@ void EditorApp::run()
 		this->input.startText(this->focus != FocusNone);
 		if (!any && this->running)
 			continue;
+
+		// Arquivo solto na janela: copia para images/ e registra como textura.
+		for (std::size_t i = 0; i < this->input.dropped.size(); ++i)
+			this->importDropped(this->input.dropped[i]);
 
 		// Clique fora do campo do nome confirma o nome.
 		if (this->focus == FocusName && this->input.leftPressed)

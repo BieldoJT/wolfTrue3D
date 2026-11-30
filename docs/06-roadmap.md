@@ -66,7 +66,7 @@ Trocar o tiro "acerta onde a mira aponta" por um modelo de **bala com direção*
 
 - [x] Menu de seleção de mapas (`./wolf` sem argumento, botão MAPAS das opções e tecla M nas telas de fim e de morte)
 - [x] Sons básicos (catálogo `data/sounds.txt` por evento com sobrescrita por arma/inimigo/item, som posicional, volume nas opções)
-- [ ] Importar texturas próprias pelo editor
+- [x] Importar texturas próprias pelo editor (IMPORTAR lista `images/`; arrastar copia e registra no `data/textures.txt`)
 - [ ] Documentação para criadores (como fazer seu mundo)
 
 ## Depois (backlog)

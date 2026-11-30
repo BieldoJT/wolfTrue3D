@@ -6,6 +6,7 @@
 # include <string>
 
 class Shader;
+class Texture;
 class TextureCatalog;
 class EditorInput;
 
@@ -56,6 +57,7 @@ class EditorUi
 		bool button(const UiRect& area, const std::string& label, bool active = false, bool enabled = true);
 		// Quadro "frame" de uma folha com "frames" quadros lado a lado, esticado em "area".
 		void texture(int textureId, int frame, int frames, const UiRect& area);
+		void texture(const Texture* texture, int frame, int frames, const UiRect& area);	// imagem fora do catálogo
 
 		int width() const;
 		int height() const;
