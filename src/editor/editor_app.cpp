@@ -1,5 +1,6 @@
 #include "editor/editor_app.hpp"
 #include "editor/editor_files.hpp"
+#include "map/map_files.hpp"
 #include "map/map_parser.hpp"
 #include "map/map_writer.hpp"
 
@@ -90,7 +91,7 @@ EditorApp::EditorApp(const std::string& mapPath)
 	this->buildPalette();
 	if (!mapPath.empty())
 	{
-		if (EditorFiles::exists(mapPath))
+		if (MapFiles::exists(mapPath))
 			this->openFile(mapPath);
 		else
 		{
@@ -255,7 +256,7 @@ void EditorApp::testInGame()
 		this->setStatus("CORRIJA OS ERROS ANTES DE TESTAR", UiColors::ERROR);
 		return;
 	}
-	std::string folder = this->doc.path().empty() ? this->mapsFolder : EditorFiles::folderOf(this->doc.path());
+	std::string folder = this->doc.path().empty() ? this->mapsFolder : MapFiles::folderOf(this->doc.path());
 	std::string path = folder + TEST_FILE;
 	if (path.find('\'') != std::string::npos || path.find('"') != std::string::npos)
 	{
@@ -306,7 +307,7 @@ void EditorApp::validate()
 	this->messages.clear();
 	this->validated = MapData();
 	parseMap(in, this->validated, this->messages);
-	std::string folder = this->doc.path().empty() ? this->mapsFolder : EditorFiles::folderOf(this->doc.path());
+	std::string folder = this->doc.path().empty() ? this->mapsFolder : MapFiles::folderOf(this->doc.path());
 	if (!this->validated.nextMap.empty())
 		this->validated.nextMapPath = folder + this->validated.nextMap;
 	if (!hasMapErrors(this->messages))
@@ -425,7 +426,7 @@ void EditorApp::handleKeys()
 				{
 					std::string path = this->mapsFolder + name + ".txt";
 					this->pending = path;
-					if (EditorFiles::exists(path) && path != this->doc.path())
+					if (MapFiles::exists(path) && path != this->doc.path())
 						this->dialog = DialogOverwrite;
 					else
 					{
@@ -460,7 +461,7 @@ void EditorApp::handleKeys()
 			this->requestAction("new");
 		else if (key == SDLK_o)
 		{
-			this->mapFiles = EditorFiles::listMaps(this->mapsFolder);
+			this->mapFiles = MapFiles::listMaps(this->mapsFolder);
 			this->dialogMessages.clear();
 			this->dialog = DialogOpen;
 		}
@@ -687,7 +688,7 @@ void EditorApp::drawTopBar(const UiRect& area)
 			{
 				case 0: this->requestAction("new"); break;
 				case 1:
-					this->mapFiles = EditorFiles::listMaps(this->mapsFolder);
+					this->mapFiles = MapFiles::listMaps(this->mapsFolder);
 					this->dialogMessages.clear();
 					this->listScroll = 0;
 					this->dialog = DialogOpen;
@@ -705,7 +706,7 @@ void EditorApp::drawTopBar(const UiRect& area)
 		}
 		x += w + 6;
 	}
-	std::string file = this->doc.path().empty() ? "SEM NOME" : EditorFiles::fileOf(this->doc.path());
+	std::string file = this->doc.path().empty() ? "SEM NOME" : MapFiles::fileOf(this->doc.path());
 	if (this->doc.modified())
 		file += " *";
 	this->ui.text(file, x + 10, 11, UiColors::TEXT, area.w - x - 16);
@@ -802,8 +803,8 @@ void EditorApp::drawRight(const UiRect& area)
 	// Próximo mapa
 	std::vector<std::string> options;
 	options.push_back("");
-	std::vector<std::string> files = EditorFiles::listMaps(this->mapsFolder);
-	std::string self = EditorFiles::fileOf(this->doc.path());
+	std::vector<std::string> files = MapFiles::listMaps(this->mapsFolder);
+	std::string self = MapFiles::fileOf(this->doc.path());
 	for (std::size_t i = 0; i < files.size(); ++i)
 		if (files[i] != self)
 			options.push_back(files[i]);

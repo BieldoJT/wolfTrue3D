@@ -31,6 +31,8 @@ class Input
 		int weaponSlot;		// 1-9 apertado neste quadro (0 = nenhum)
 		bool use;		// E ou espaço, só no quadro em que foi apertado
 		bool confirm;	// Enter, só no quadro em que foi apertado
+		bool mapsKey;	// M, só no quadro em que foi apertado (menu de mapas nas telas de fim e morte)
+		int wheel;		// roda do mouse neste quadro (+ para cima)
 
 		Input();
 

@@ -9,7 +9,7 @@
 class Input;
 struct Settings;
 
-// Menu de opções (Ctrl): sensibilidade do mouse, resolução, modo de tela e lado da arma.
+// Menu de opções (Ctrl): sensibilidade do mouse, resolução, modo de tela e lado da arma, e o botão MAPAS.
 // Sensibilidade e lado da arma valem na hora; resolução e modo só ao APLICAR.
 // Desenhado com PixelText (scissor + glClear), sem shader nem fonte externa.
 class OptionsMenu
@@ -19,7 +19,8 @@ class OptionsMenu
 		{
 			None,
 			Save,		// algo mudou: gravar settings.txt
-			Close		// VOLTAR: fechar o menu (e gravar)
+			Close,		// VOLTAR: fechar o menu (e gravar)
+			Maps		// MAPAS: abrir o menu de seleção de mapas
 		};
 
 		static const float MIN_SENSITIVITY;
@@ -43,7 +44,7 @@ class OptionsMenu
 		};
 
 		int selectedRow;
-		int selectedButton;		// 0 APLICAR, 1 VOLTAR
+		int selectedButton;		// 0 APLICAR, 1 MAPAS, 2 VOLTAR
 		bool dragging;
 		std::vector<Resolution> resolutions;
 		int resolutionIndex;

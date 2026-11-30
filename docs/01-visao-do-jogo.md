@@ -13,7 +13,7 @@ Um FPS em 3D no estilo Wolfenstein 3D (mapas em grade, tiro, inimigos, portas e 
 
 ## Loop de jogo (jogador)
 
-Escolhe um mapa → spawna → explora → encontra chaves/portas → enfrenta inimigos → pega munição/vida → alcança a saída.
+Escolhe um mapa no menu (ou abre o jogo direto num mapa) → spawna → explora → encontra chaves/portas → enfrenta inimigos → pega munição/vida → alcança a saída.
 
 ## Loop de criação (criador)
 
@@ -39,4 +39,4 @@ Abre o editor → desenha paredes na grade → escolhe texturas do catálogo →
 
 ## Estado atual (resumo)
 
-Já existe: mapas em grade com várias texturas, chão e teto, portas (comuns e trancadas), itens, saída e troca de fase, HUD, combate (pistola e metralhadora hitscan, inimigos com IA e três tipos no catálogo), menu de opções, o validador `mapcheck`, o formato de mapa v1 (com migração do v0) e o editor de mapas `wolf-editor`. Veja o [roadmap](06-roadmap.md) para o resto.
+Já existe: mapas em grade com várias texturas, chão e teto, portas (comuns e trancadas), itens, saída e troca de fase, HUD, combate (pistola e metralhadora hitscan, inimigos com IA e três tipos no catálogo), menu de opções, menu de seleção de mapas, o validador `mapcheck`, o formato de mapa v1 (com migração do v0) e o editor de mapas `wolf-editor`. Veja o [roadmap](06-roadmap.md) para o resto.

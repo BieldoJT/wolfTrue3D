@@ -1,6 +1,7 @@
 #include "app/app.hpp"
 #include "game/combat.hpp"
 #include "map/map_data.hpp"
+#include "map/map_files.hpp"
 #include "map/map_parser.hpp"
 #include "map/map_validator.hpp"
 
@@ -21,6 +22,7 @@ namespace
 	const char* ENEMY_CATALOG = "data/enemies.txt";
 	const char* WEAPON_CATALOG = "data/weapons.txt";
 	const char* SETTINGS_FILE = "settings.txt";
+	const char* MAPS_FOLDER = "maps";
 	const float MAX_DELTA = 0.05f;
 
 	std::string upper(std::string text)
@@ -39,18 +41,74 @@ App::App(const std::string& mapPath)
 	  firstMapPath(mapPath),
 	  menuOpen(false),
 	  gameOver(false),
-	  dead(false)
+	  dead(false),
+	  choosingMap(false),
+	  mapMenuFromOptions(false)
 {
 	std::srand(static_cast<unsigned int>(std::time(0)));
 	this->settings.mode = this->window.displayMode();	// o modo salvo pode ter sido recusado
 	this->input.attachWindow(this->window.sdlWindow());
-	this->input.captureMouse(true);
 	if (!this->textures.load(TEXTURE_CATALOG))
 		throw std::runtime_error("Não foi possível carregar o catálogo de texturas");
 	this->loadCatalogs();
 
+	if (mapPath.empty())
+	{
+		this->openMapMenu(false);
+		return;
+	}
+	this->input.captureMouse(true);
 	if (!this->loadLevel(mapPath, this->initialLoadout()))
 		throw std::runtime_error("Não foi possível carregar o mapa: " + mapPath);
+}
+
+void App::openMapMenu(bool fromOptions)
+{
+	std::set<int> textureIds = this->textures.ids();
+	MapCatalogs catalogs;
+	catalogs.textureIds = &textureIds;
+	catalogs.items = &this->items;
+	catalogs.enemies = &this->enemyDefs;
+	catalogs.weapons = &this->weaponDefs;
+	// VOLTAR só existe com uma partida por trás (pausada, ou nas telas de fim e de morte).
+	bool inGame = !this->currentMapPath.empty();
+	this->mapMenu.open(MAPS_FOLDER, catalogs, inGame, this->currentMapPath);
+	this->choosingMap = true;
+	this->mapMenuFromOptions = fromOptions;
+	if (this->menuOpen)
+		saveSettings(SETTINGS_FILE, this->settings);
+	this->menuOpen = false;
+	this->input.captureMouse(false);
+}
+
+void App::updateMapMenu()
+{
+	// Ctrl não prende o mouse aqui: o menu é de mouse livre.
+	if (this->input.mouseCaptured)
+		this->input.captureMouse(false);
+	MapMenu::Action action = this->mapMenu.update(this->input, this->window);
+	if (action == MapMenu::Play)
+	{
+		std::string path = this->mapMenu.chosenPath();
+		if (!this->loadLevel(path, this->initialLoadout()))
+		{
+			this->mapMenu.setError("NAO FOI POSSIVEL CARREGAR " + MapFiles::fileOf(path));
+			return;
+		}
+		this->firstMapPath = path;	// ENTER na tela de fim recomeça daqui
+		this->gameOver = false;
+		this->choosingMap = false;
+		this->input.captureMouse(true);
+		// Clique que escolheu o mapa não vira tiro.
+		if (WeaponInventory* weapons = this->scene.weapons.get(this->scene.player))
+			weapons->triggerReady = false;
+	}
+	else if (action == MapMenu::Back)
+	{
+		this->choosingMap = false;
+		// Das opções: o mouse livre reabre o menu de opções no próximo quadro. Das telas de fim/morte: volta a elas.
+		this->input.captureMouse(!this->mapMenuFromOptions);
+	}
 }
 
 void App::loadCatalogs()
@@ -182,6 +240,11 @@ void App::updateMenu()
 	}
 	else if (action == OptionsMenu::Save)
 		saveSettings(SETTINGS_FILE, this->settings);
+	else if (action == OptionsMenu::Maps)
+	{
+		this->openMapMenu(true);
+		return;
+	}
 
 	if (Camera* camera = this->scene.cameras.get(this->scene.player))
 		camera->mouseSensitivity = this->settings.mouseSensitivity;
@@ -237,10 +300,29 @@ void App::run()
 			dt = MAX_DELTA;
 
 		this->input.poll();
+		if (this->choosingMap)
+		{
+			// Quadro do menu: a tecla ou o clique que escolheu não passa para o jogo nem para as telas de fim/morte.
+			this->updateMapMenu();
+			if (this->choosingMap)
+			{
+				glViewport(0, 0, this->window.width(), this->window.height());
+				this->mapMenu.draw(this->window);
+				this->window.swap();
+			}
+			continue;
+		}
 		this->updateMenu();
+		if (this->choosingMap)
+			continue;
 
 		if (this->gameOver || this->dead)
 		{
+			if (!this->menuOpen && this->input.mapsKey)
+			{
+				this->openMapMenu(false);
+				continue;
+			}
 			if (!this->menuOpen && this->input.confirm)
 			{
 				if (this->gameOver && this->loadLevel(this->firstMapPath, this->initialLoadout()))

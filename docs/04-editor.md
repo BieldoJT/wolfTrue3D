@@ -84,7 +84,7 @@ O arquivo de teste está no `.gitignore`.
 | `editor_document` | Edição sobre `MapData` (célula, objeto, retângulo, balde, tamanho, girar) e desfazer/refazer por fotos. Sem SDL; testado por `tests/editor_test.cpp` no `make test` |
 | `editor_input` | Mouse (três botões e roda), teclas com Ctrl e Shift, e texto digitado (`SDL_TEXTINPUT`) |
 | `editor_ui` | Widgets de modo imediato (botão, texto, recorte, miniatura de textura com o shader do jogo) |
-| `editor_files` | Lista os mapas da pasta (`dirent.h`) e monta e roda o comando do jogo |
+| `editor_files` | Valida o nome do "salvar como" e monta e roda o comando do jogo (listar os mapas fica em `map/map_files`, compartilhado com o menu de mapas do jogo) |
 
 A validação roda sobre o texto que seria gravado (`writeMap` → `parseMap` → `validateMap`). Assim as linhas das mensagens batem com o arquivo e com os objetos destacados.
 

@@ -19,6 +19,7 @@ Documentação detalhada em `docs/`. Leia o que for relevante à tarefa:
 ```
 make deps   # instala SDL2 no sistema (GLM já vem em third_party/)
 make        # compila o jogo e o editor -> ./wolf e ./wolf-editor (make editor: só o editor)
+./wolf      # abre o menu de seleção de mapas (lista maps/); ./wolf maps/x.txt vai direto ao mapa
 ./wolf-editor [maps/x.txt]  # editor de mapas (docs/04-editor.md)
 make re     # recompila do zero
 make deps-win  # MinGW + SDL2 para Windows (cross-compile, 1ª vez)
@@ -29,7 +30,7 @@ make test   # testes da balística e do editor (tests/*_test.cpp), o mapcheck no
 python3 scripts/gerar-assets.py  # recria os PNGs gerados (portas, saída, itens, inimigos, armas) em images/
 ```
 
-Controles: WASD anda, mouse olha, botão esquerdo atira, R recarrega, 1/2 trocam de arma, E/espaço usa (portas e interruptor de saída), Ctrl abre o menu de opções (sensibilidade, resolução, modo de tela, arma na direita ou esquerda; salvo em `settings.txt`, fora do git), Enter recomeça na tela de fim ou de morte, Esc sai.
+Controles: WASD anda, mouse olha, botão esquerdo atira, R recarrega, 1/2 trocam de arma, E/espaço usa (portas e interruptor de saída), Ctrl abre o menu de opções (sensibilidade, resolução, modo de tela, arma na direita ou esquerda; salvo em `settings.txt`, fora do git), Ctrl → MAPAS ou M (nas telas de fim e de morte) abre o menu de mapas, Enter recomeça na tela de fim ou de morte, Esc sai.
 
 O `Makefile` lista os `.cpp` **explicitamente** em `SRC_FILES` (jogo), `EDITOR_FILES` (editor) e `MAP_FILES` (formato de mapa, usado pelos dois e pelo `mapcheck`): ao criar um arquivo novo, adicione-o lá.
 

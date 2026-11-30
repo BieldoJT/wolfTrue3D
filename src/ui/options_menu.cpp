@@ -35,7 +35,7 @@ namespace
 		int valueW;
 		Box track;
 		Box resLeft, resRight, modeLeft, modeRight, handLeft, handRight;
-		Box applyButton, backButton;
+		Box applyButton, mapsButton, backButton;
 		int statusY, hintY;
 	};
 
@@ -71,12 +71,15 @@ namespace
 		l.handRight.y = l.rowY[3] - 2 * s;
 
 		int applyW = PixelText::textWidth("APLICAR", s) + 10 * s;
+		int mapsW = PixelText::textWidth("MAPAS", s) + 10 * s;
 		int backW = PixelText::textWidth("VOLTAR", s) + 10 * s;
-		int gap = 12 * s;
-		int startX = l.panel.x + (l.panel.w - applyW - gap - backW) / 2;
+		int gap = 10 * s;
+		int startX = l.panel.x + (l.panel.w - applyW - mapsW - backW - 2 * gap) / 2;
 		Box applyButton = {startX, l.rowY[4], applyW, 13 * s};
-		Box backButton = {startX + applyW + gap, l.rowY[4], backW, 13 * s};
+		Box mapsButton = {startX + applyW + gap, l.rowY[4], mapsW, 13 * s};
+		Box backButton = {mapsButton.x + mapsW + gap, l.rowY[4], backW, 13 * s};
 		l.applyButton = applyButton;
+		l.mapsButton = mapsButton;
 		l.backButton = backButton;
 		l.statusY = l.rowY[4] + 19 * s;
 		l.hintY = l.statusY + 12 * s;
@@ -191,12 +194,14 @@ OptionsMenu::Action OptionsMenu::update(const Input& input, Window& window, Sett
 		else if (this->selectedRow == RowHand)
 			settings.weaponHand = settings.weaponHand == HandLeft ? HandRight : HandLeft;
 		else
-			this->selectedButton = step > 0 ? 1 : 0;
+			this->selectedButton = std::max(0, std::min(2, this->selectedButton + step));
 	}
 	if (input.confirm)
 	{
-		if (this->selectedRow == RowButtons && this->selectedButton == 1)
+		if (this->selectedRow == RowButtons && this->selectedButton == 2)
 			return Close;
+		if (this->selectedRow == RowButtons && this->selectedButton == 1)
+			return Maps;
 		if (this->apply(window, settings))
 			action = Save;
 	}
@@ -242,6 +247,8 @@ OptionsMenu::Action OptionsMenu::update(const Input& input, Window& window, Sett
 			if (this->apply(window, settings))
 				action = Save;
 		}
+		else if (l.mapsButton.contains(mx, my))
+			return Maps;
 		else if (l.backButton.contains(mx, my))
 			return Close;
 	}
@@ -325,14 +332,17 @@ void OptionsMenu::draw(Window& window, const Settings& settings)
 	bool onButtons = this->selectedRow == RowButtons;
 	bool pending = resPending || modePending;
 	box(l.applyButton, pending ? 0.55f : 0.25f, pending ? 0.4f : 0.27f, pending ? 0.08f : 0.32f, h);
+	box(l.mapsButton, 0.25f, 0.27f, 0.32f, h);
 	box(l.backButton, 0.25f, 0.27f, 0.32f, h);
 	if (onButtons)
 	{
-		const Box& b = this->selectedButton == 0 ? l.applyButton : l.backButton;
+		const Box& b = this->selectedButton == 0 ? l.applyButton
+			: (this->selectedButton == 1 ? l.mapsButton : l.backButton);
 		Box line = {b.x, b.y + b.h - s, b.w, s};
 		box(line, 1.0f, 1.0f, 1.0f, h);
 	}
 	centeredIn("APLICAR", l.applyButton.x, l.applyButton.w, l.applyButton.y + 3 * s, s, 1.0f, 1.0f, 1.0f, h);
+	centeredIn("MAPAS", l.mapsButton.x, l.mapsButton.w, l.mapsButton.y + 3 * s, s, 1.0f, 1.0f, 1.0f, h);
 	centeredIn("VOLTAR", l.backButton.x, l.backButton.w, l.backButton.y + 3 * s, s, 1.0f, 1.0f, 1.0f, h);
 
 	if (!this->status.empty())

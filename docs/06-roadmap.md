@@ -64,7 +64,7 @@ Trocar o tiro "acerta onde a mira aponta" por um modelo de **bala com direção*
 
 ## Fase 7 — Polimento e criação
 
-- [ ] Menu de seleção de mapas
+- [x] Menu de seleção de mapas (`./wolf` sem argumento, botão MAPAS das opções e tecla M nas telas de fim e de morte)
 - [ ] Sons básicos
 - [ ] Importar texturas próprias pelo editor
 - [ ] Documentação para criadores (como fazer seu mundo)

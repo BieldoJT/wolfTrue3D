@@ -11,7 +11,8 @@ MAP_FILES = map/map_data.cpp \
 	map/map_parser.cpp \
 	map/map_validator.cpp \
 	map/catalog.cpp \
-	map/map_writer.cpp
+	map/map_writer.cpp \
+	map/map_files.cpp
 MAP_SRC = $(addprefix $(SRC_DIR)/, $(MAP_FILES))
 SRC_FILES = main.cpp glad.c stb_image.cpp \
 	$(MAP_FILES) \
@@ -36,6 +37,7 @@ SRC_FILES = main.cpp glad.c stb_image.cpp \
 	ui/pixel_text.cpp \
 	ui/hud.cpp \
 	ui/options_menu.cpp \
+	ui/map_menu.cpp \
 	app/settings.cpp \
 	app/app.cpp
 SRC = $(addprefix $(SRC_DIR)/, $(SRC_FILES))
