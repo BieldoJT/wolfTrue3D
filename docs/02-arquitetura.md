@@ -63,3 +63,7 @@ Fluxo atual:
 ## Dependências
 
 C++14, SDL2 (sistema, via `make deps`), glad e stb_image (em `include/`/`src/`), GLM (em `third_party/`).
+
+## Editor de mapas
+
+`wolf-editor` é um segundo executável (`src/editor/`, lista `EDITOR_FILES` no `Makefile`). Ele usa a mesma biblioteca de mapa (`src/map/`), `Window`, `TextureCatalog`, `Shader`, `Mesh` e `PixelText`, mas tem a sua própria entrada (`EditorInput`), sem ECS nem `Scene`. A edição fica em `EditorDocument`, sem SDL e testado por `tests/editor_test.cpp`. Detalhes em [04](04-editor.md).

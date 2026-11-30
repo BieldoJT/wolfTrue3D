@@ -40,9 +40,28 @@ SRC_FILES = main.cpp glad.c stb_image.cpp \
 	app/app.cpp
 SRC = $(addprefix $(SRC_DIR)/, $(SRC_FILES))
 
-.PHONY: all clean re deps deps-win win test
+# Editor de mapas (segundo executável): reaproveita a biblioteca de mapa, a janela, o render e a fonte.
+EDITOR = wolf-editor
+EDITOR_FILES = editor/editor_main.cpp \
+	editor/editor_app.cpp \
+	editor/editor_document.cpp \
+	editor/editor_input.cpp \
+	editor/editor_ui.cpp \
+	editor/editor_files.cpp \
+	glad.c stb_image.cpp \
+	$(MAP_FILES) \
+	platform/window.cpp \
+	render/shader.cpp \
+	render/mesh.cpp \
+	render/texture.cpp \
+	ui/pixel_text.cpp
+EDITOR_SRC = $(addprefix $(SRC_DIR)/, $(EDITOR_FILES))
 
-all: $(NAME)
+.PHONY: all clean re deps deps-win win test editor
+
+all: $(NAME) $(EDITOR)
+
+editor: $(EDITOR)
 
 deps:
 	bash scripts/setup-deps.sh
@@ -56,15 +75,17 @@ WIN_EXE = $(NAME).exe
 deps-win:
 	bash scripts/setup-deps-win.sh
 
-win: $(SRC)
+win: $(SRC) $(EDITOR_SRC)
 	@if ! command -v $(WIN_CXX) >/dev/null 2>&1 || [ ! -d $(WIN_SDL) ]; then \
 		echo 'Faltam MinGW ou SDL2 para Windows. Rode: make deps-win && make win'; \
 		exit 1; \
 	fi
 	$(WIN_CXX) $(CXXFLAGS) $(INCLUDES) -I$(WIN_SDL)/include/SDL2 $(SRC) -L$(WIN_SDL)/lib \
 		-lmingw32 -lSDL2main -lSDL2 -lopengl32 -static-libgcc -static-libstdc++ -mconsole -o $(WIN_EXE)
+	$(WIN_CXX) $(CXXFLAGS) $(INCLUDES) -I$(WIN_SDL)/include/SDL2 $(EDITOR_SRC) -L$(WIN_SDL)/lib \
+		-lmingw32 -lSDL2main -lSDL2 -lopengl32 -static-libgcc -static-libstdc++ -mconsole -o $(EDITOR).exe
 	cp $(WIN_SDL)/bin/SDL2.dll .
-	@echo "✅ ${WIN_EXE} compilado (copie wolf.exe, SDL2.dll, data/, maps/, shaders/ e images/ para o Windows)."
+	@echo "✅ ${WIN_EXE} e $(EDITOR).exe compilados (copie os dois .exe, SDL2.dll, data/, maps/, shaders/ e images/ para o Windows)."
 
 $(NAME): $(SRC)
 	@if ! pkg-config --exists sdl2 >/dev/null 2>&1; then \
@@ -79,6 +100,14 @@ $(NAME): $(SRC)
 	@clear >/dev/null 2>&1 || true
 	@echo "✅ ${NAME} is compiled."
 
+$(EDITOR): $(EDITOR_SRC)
+	@if ! pkg-config --exists sdl2 >/dev/null 2>&1; then \
+		echo 'SDL2 não está instalado. Rode: make deps && make'; \
+		exit 1; \
+	fi
+	$(COMPILER) $(CXXFLAGS) $(INCLUDES) $$(pkg-config --cflags sdl2) $(EDITOR_SRC) $$(pkg-config --libs sdl2) $$(pkg-config --libs gl) -ldl -o $(EDITOR)
+	@echo "✅ $(EDITOR) is compiled."
+
 # Validador de mapas em linha de comando (não precisa de SDL/OpenGL).
 MAPCHECK = mapcheck
 
@@ -91,12 +120,19 @@ BALLISTICS_TEST = tests/ballistics_test
 $(BALLISTICS_TEST): tests/ballistics_test.cpp $(SRC_DIR)/game/ballistics.cpp include/game/ballistics.hpp
 	$(COMPILER) $(CXXFLAGS) -Wall -Wextra -Iinclude -Ithird_party/glm tests/ballistics_test.cpp $(SRC_DIR)/game/ballistics.cpp -o $(BALLISTICS_TEST)
 
-test: $(MAPCHECK) $(BALLISTICS_TEST)
+# Testes do documento do editor (pintar, objetos, desfazer, gravar), sem SDL/OpenGL.
+EDITOR_TEST = tests/editor_test
+
+$(EDITOR_TEST): tests/editor_test.cpp $(SRC_DIR)/editor/editor_document.cpp include/editor/editor_document.hpp $(MAP_SRC)
+	$(COMPILER) $(CXXFLAGS) -Wall -Wextra -Iinclude tests/editor_test.cpp $(SRC_DIR)/editor/editor_document.cpp $(MAP_SRC) -o $(EDITOR_TEST)
+
+test: $(MAPCHECK) $(BALLISTICS_TEST) $(EDITOR_TEST)
 	./$(BALLISTICS_TEST)
+	./$(EDITOR_TEST)
 	bash scripts/test-maps.sh
 
 clean:
-	rm -rf $(NAME) $(WIN_EXE) SDL2.dll $(MAPCHECK) $(BALLISTICS_TEST)
+	rm -rf $(NAME) $(WIN_EXE) $(EDITOR) $(EDITOR).exe SDL2.dll $(MAPCHECK) $(BALLISTICS_TEST) $(EDITOR_TEST)
 	@clear >/dev/null 2>&1 || true
 	@echo "🗑️ executable removed."
 

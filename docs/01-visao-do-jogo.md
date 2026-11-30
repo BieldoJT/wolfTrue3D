@@ -39,4 +39,4 @@ Abre o editor → desenha paredes na grade → escolhe texturas do catálogo →
 
 ## Estado atual (resumo)
 
-Já existe: mapas em grade com várias texturas, chão e teto, portas (comuns e trancadas), itens, saída e troca de fase, HUD, combate (pistola e metralhadora hitscan, inimigos com IA e três tipos no catálogo), menu de opções e o validador `mapcheck`. Veja o [roadmap](06-roadmap.md) para o resto.
+Já existe: mapas em grade com várias texturas, chão e teto, portas (comuns e trancadas), itens, saída e troca de fase, HUD, combate (pistola e metralhadora hitscan, inimigos com IA e três tipos no catálogo), menu de opções, o validador `mapcheck`, o formato de mapa v1 (com migração do v0) e o editor de mapas `wolf-editor`. Veja o [roadmap](06-roadmap.md) para o resto.

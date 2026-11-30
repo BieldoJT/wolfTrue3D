@@ -56,11 +56,11 @@ Trocar o tiro "acerta onde a mira aponta" por um modelo de **bala com direção*
 
 ## Fase 6 — Editor
 
-- [ ] Decidir tecnologia do editor ([04](04-editor.md))
-- [ ] Grade 2D com pincel e paleta de texturas
-- [ ] Posicionar objetos
-- [ ] Salvar/abrir, validar, desfazer
-- [ ] Botão "Testar" no jogo
+- [x] Decidir tecnologia do editor ([04](04-editor.md))
+- [x] Grade 2D com pincel e paleta de texturas
+- [x] Posicionar objetos
+- [x] Salvar/abrir, validar, desfazer
+- [x] Botão "Testar" no jogo
 
 ## Fase 7 — Polimento e criação
 

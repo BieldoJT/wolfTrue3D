@@ -18,19 +18,20 @@ Documentação detalhada em `docs/`. Leia o que for relevante à tarefa:
 
 ```
 make deps   # instala SDL2 no sistema (GLM já vem em third_party/)
-make        # compila o jogo -> ./wolf
+make        # compila o jogo e o editor -> ./wolf e ./wolf-editor (make editor: só o editor)
+./wolf-editor [maps/x.txt]  # editor de mapas (docs/04-editor.md)
 make re     # recompila do zero
 make deps-win  # MinGW + SDL2 para Windows (cross-compile, 1ª vez)
-make win    # gera wolf.exe + SDL2.dll para rodar no Windows
+make win    # gera wolf.exe + wolf-editor.exe + SDL2.dll para rodar no Windows
 make mapcheck  # validador de mapas sem SDL/GL: ./mapcheck --catalog data/textures.txt --items data/items.txt --enemies data/enemies.txt --weapons data/weapons.txt maps/*.txt
-make test   # testes da balística (tests/ballistics_test.cpp), o mapcheck nos casos de tests/maps/ e nos mapas de maps/, e a migração v0 -> v1
+make test   # testes da balística e do editor (tests/*_test.cpp), o mapcheck nos casos de tests/maps/ e nos mapas de maps/, e a migração v0 -> v1
 ./mapcheck --catalog data/textures.txt --items data/items.txt --enemies data/enemies.txt --weapons data/weapons.txt --migrar mapa.txt  # regrava em formato v1
 python3 scripts/gerar-assets.py  # recria os PNGs gerados (portas, saída, itens, inimigos, armas) em images/
 ```
 
 Controles: WASD anda, mouse olha, botão esquerdo atira, R recarrega, 1/2 trocam de arma, E/espaço usa (portas e interruptor de saída), Ctrl abre o menu de opções (sensibilidade, resolução, modo de tela, arma na direita ou esquerda; salvo em `settings.txt`, fora do git), Enter recomeça na tela de fim ou de morte, Esc sai.
 
-O `Makefile` lista os `.cpp` **explicitamente** em `SRC_FILES` (e os do formato de mapa em `MAP_FILES`): ao criar um arquivo novo, adicione-o lá.
+O `Makefile` lista os `.cpp` **explicitamente** em `SRC_FILES` (jogo), `EDITOR_FILES` (editor) e `MAP_FILES` (formato de mapa, usado pelos dois e pelo `mapcheck`): ao criar um arquivo novo, adicione-o lá.
 
 ## Regras do projeto
 

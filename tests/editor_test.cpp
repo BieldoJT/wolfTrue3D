@@ -1,0 +1,168 @@
+// Testes do documento do editor (sem SDL/OpenGL). Rodado pelo `make test`.
+#include "editor/editor_document.hpp"
+#include "map/map_parser.hpp"
+#include "map/map_validator.hpp"
+#include "map/map_writer.hpp"
+
+#include <iostream>
+#include <sstream>
+
+namespace
+{
+	int failures = 0;
+	int checks = 0;
+
+	void check(bool ok, const char* what)
+	{
+		++checks;
+		if (!ok)
+		{
+			++failures;
+			std::cout << "FALHA editor: " << what << std::endl;
+		}
+	}
+
+	MapObject enemy(const char* name, int col, int row)
+	{
+		MapObject object(MapObject::Enemy, col, row, 0);
+		object.name = name;
+		return object;
+	}
+
+	std::string written(const MapData& map)
+	{
+		std::ostringstream out;
+		std::vector<MapMessage> messages;
+		writeMap(map, out, messages);
+		return out.str();
+	}
+
+	void testNewMap()
+	{
+		EditorDocument doc;
+		doc.newMap(6, 4);
+		check(doc.width() == 6 && doc.height() == 4, "mapa novo tem o tamanho pedido");
+		check(doc.cellAt(0, 0) == '#' && doc.cellAt(5, 3) == '#' && doc.cellAt(2, 1) == '.', "mapa novo é cercado de paredes");
+		check(doc.map().spawnCol == 1 && doc.map().spawnRow == 1, "mapa novo tem spawn em 1 1");
+		check(!doc.modified() && !doc.canUndo(), "mapa novo começa sem mudanças");
+		std::vector<MapMessage> messages;
+		check(validateMap(doc.map(), MapCatalogs(), messages) && messages.empty(), "mapa novo valida sem avisos");
+	}
+
+	void testPaintAndObjects()
+	{
+		EditorDocument doc;
+		doc.newMap(8, 6);
+		check(doc.setCell(3, 2, '2'), "pintar parede muda a célula");
+		check(!doc.setCell(3, 2, '2'), "pintar o mesmo não conta como mudança");
+		check(!doc.setCell(3, 2, 'G'), "letra não é célula de grade");
+		check(doc.placeObject(enemy("soldado", 3, 2)) && doc.cellAt(3, 2) == '.', "objeto sobre parede abre a célula");
+		check(doc.objectAt(3, 2) && doc.objectAt(3, 2)->name == "soldado", "objeto fica na célula");
+		check(doc.placeObject(enemy("robo", 3, 2)) && doc.map().objects.size() == 2, "um objeto por célula (troca o anterior)");
+		MapObject spawn(MapObject::Spawn, 5, 4, 0);
+		check(doc.placeObject(spawn) && doc.map().spawnCol == 5 && doc.map().spawnRow == 4, "pintar spawn move o spawn");
+		int spawns = 0;
+		for (std::size_t i = 0; i < doc.map().objects.size(); ++i)
+			if (doc.map().objects[i].kind == MapObject::Spawn)
+				++spawns;
+		check(spawns == 1, "só existe um spawn");
+		check(doc.rotateAt(3, 2) && doc.objectAt(3, 2)->hasDir && doc.objectAt(3, 2)->dir == 90.0f, "girar dá dir=90");
+		doc.rotateAt(3, 2);
+		doc.rotateAt(3, 2);
+		doc.rotateAt(3, 2);
+		check(doc.objectAt(3, 2)->dir == 0.0f, "quatro giros voltam a 0");
+		check(doc.setCell(3, 2, '#') && !doc.objectAt(3, 2), "parede por cima apaga o objeto");
+		check(doc.removeAt(5, 4) && doc.map().spawnCol < 0, "apagar o spawn");
+		check(doc.removeAt(0, 0) && doc.cellAt(0, 0) == '.', "apagar sem objeto abre a parede");
+	}
+
+	void testFill()
+	{
+		EditorDocument doc;
+		doc.newMap(8, 6);
+		check(doc.fillRect(2, 1, 4, 3, '1') && doc.cellAt(2, 1) == '1' && doc.cellAt(4, 3) == '1' && doc.cellAt(5, 3) == '.',
+			"retângulo pinta só a área");
+		check(doc.floodFill(1, 4, '3'), "balde pinta a região");
+		check(doc.cellAt(6, 1) == '3' && doc.cellAt(1, 1) == '3' && doc.cellAt(3, 2) == '1' && doc.cellAt(0, 0) == '#',
+			"balde para nas paredes e não atravessa outra cor");
+		MapObject item(MapObject::Item, 0, 0, 0);
+		item.name = "municao";
+		check(doc.fillRectObject(2, 1, 3, 1, item) && doc.objectAt(2, 1) && doc.objectAt(3, 1), "retângulo de objetos");
+	}
+
+	void testResize()
+	{
+		EditorDocument doc;
+		doc.newMap(8, 6);
+		doc.placeObject(enemy("soldado", 6, 4));
+		check(doc.resize(10, 7) && doc.width() == 10 && doc.height() == 7 && doc.cellAt(9, 6) == '#', "crescer acrescenta paredes");
+		check(doc.resize(5, 4) && !doc.objectAt(6, 4) && doc.map().spawnCol == 1, "diminuir remove objetos de fora");
+		check(!doc.resize(2, 2), "tamanho mínimo 3x3");
+	}
+
+	void testUndo()
+	{
+		EditorDocument doc;
+		doc.newMap(8, 6);
+		std::string start = written(doc.map());
+		doc.begin();
+		doc.setCell(2, 2, '#');
+		doc.setCell(3, 2, '#');	// mesmo traço
+		doc.begin();
+		doc.placeObject(enemy("soldado", 4, 4));
+		std::string after = written(doc.map());
+		doc.begin();	// clique que não muda nada não vira passo
+		doc.setCell(2, 2, '#');
+		check(doc.undo() && !doc.objectAt(4, 4) && doc.cellAt(3, 2) == '#', "desfazer volta um passo");
+		check(doc.undo() && written(doc.map()) == start, "desfazer o traço inteiro");
+		check(!doc.undo(), "nada mais para desfazer");
+		check(doc.redo() && doc.redo() && written(doc.map()) == after, "refazer volta tudo");
+		check(!doc.redo(), "nada mais para refazer");
+		doc.undo();
+		doc.begin();
+		doc.setCell(5, 1, '2');
+		check(!doc.canRedo(), "editar depois de desfazer apaga o refazer");
+		check(doc.modified(), "mudanças marcam modificado");
+		doc.markSaved();
+		check(!doc.modified(), "salvar limpa a marca");
+	}
+
+	void testRoundTrip()
+	{
+		EditorDocument doc;
+		doc.newMap(9, 5);
+		doc.edit().name = "Teste do editor";
+		doc.setCell(4, 1, '#');
+		doc.setCell(4, 3, '#');
+		MapObject door(MapObject::Door, 4, 2, 0);
+		door.locked = true;
+		doc.placeObject(door);
+		doc.placeObject(MapObject(MapObject::Exit, 7, 2, 0));
+		doc.placeObject(enemy("soldado", 6, 1));
+		doc.rotateAt(6, 1);
+		std::string text = written(doc.map());
+		std::istringstream in(text);
+		MapData parsed;
+		std::vector<MapMessage> messages;
+		check(parseMap(in, parsed, messages) && !hasMapErrors(messages), "o que o editor grava é lido sem erro");
+		check(written(parsed) == text, "gravar o que foi lido dá o mesmo texto");
+		check(parsed.name == "Teste do editor" && parsed.objects.size() == 4, "nome e objetos sobrevivem");
+	}
+}
+
+int main()
+{
+	testNewMap();
+	testPaintAndObjects();
+	testFill();
+	testResize();
+	testUndo();
+	testRoundTrip();
+	if (failures > 0)
+	{
+		std::cout << failures << " de " << checks << " verificações do editor falharam." << std::endl;
+		return 1;
+	}
+	std::cout << "ok    editor (" << checks << " verificações)" << std::endl;
+	return 0;
+}
