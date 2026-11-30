@@ -24,7 +24,7 @@ namespace
 }
 
 Settings::Settings()
-	: resolution(1280, 720), mode(DisplayWindowed), mouseSensitivity(0.05f), weaponHand(HandRight)
+	: resolution(1280, 720), mode(DisplayWindowed), mouseSensitivity(0.05f), weaponHand(HandRight), volume(80)
 {}
 
 const char* displayModeKey(DisplayMode mode)
@@ -92,6 +92,13 @@ Settings loadSettings(const std::string& path)
 			if (ok)
 				settings.weaponHand = value == "left" ? HandLeft : HandRight;
 		}
+		else if (key == "volume")
+		{
+			int value = -1;
+			ok = (iss >> value) && value >= 0 && value <= 100;
+			if (ok)
+				settings.volume = value;
+		}
 		if (!ok)
 			std::cerr << path << ":" << lineNo << ": aviso: opção inválida ignorada: " << line << std::endl;
 	}
@@ -110,6 +117,7 @@ bool saveSettings(const std::string& path, const Settings& settings)
 		<< "resolution " << settings.resolution.width << " " << settings.resolution.height << "\n"
 		<< "mode " << displayModeKey(settings.mode) << "\n"
 		<< "sensitivity " << settings.mouseSensitivity << "\n"
-		<< "hand " << weaponHandKey(settings.weaponHand) << "\n";
+		<< "hand " << weaponHandKey(settings.weaponHand) << "\n"
+		<< "volume " << settings.volume << "\n";
 	return static_cast<bool>(file);
 }

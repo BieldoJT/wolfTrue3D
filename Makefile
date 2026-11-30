@@ -18,6 +18,7 @@ SRC_FILES = main.cpp glad.c stb_image.cpp \
 	$(MAP_FILES) \
 	platform/window.cpp \
 	platform/input.cpp \
+	platform/audio.cpp \
 	render/shader.cpp \
 	render/mesh.cpp \
 	render/texture.cpp \
@@ -87,7 +88,7 @@ win: $(SRC) $(EDITOR_SRC)
 	$(WIN_CXX) $(CXXFLAGS) $(INCLUDES) -I$(WIN_SDL)/include/SDL2 $(EDITOR_SRC) -L$(WIN_SDL)/lib \
 		-lmingw32 -lSDL2main -lSDL2 -lopengl32 -static-libgcc -static-libstdc++ -mconsole -o $(EDITOR).exe
 	cp $(WIN_SDL)/bin/SDL2.dll .
-	@echo "✅ ${WIN_EXE} e $(EDITOR).exe compilados (copie os dois .exe, SDL2.dll, data/, maps/, shaders/ e images/ para o Windows)."
+	@echo "✅ ${WIN_EXE} e $(EDITOR).exe compilados (copie os dois .exe, SDL2.dll, data/, maps/, shaders/, images/ e sounds/ para o Windows)."
 
 $(NAME): $(SRC)
 	@if ! pkg-config --exists sdl2 >/dev/null 2>&1; then \

@@ -522,3 +522,114 @@ const EnemyDef* findEnemyByName(const std::map<char, EnemyDef>& enemies, const s
 			return &it->second;
 	return 0;
 }
+
+namespace
+{
+	struct SoundEventInfo
+	{
+		const char* name;
+		SoundTarget target;
+	};
+
+	const SoundEventInfo SOUND_EVENTS[] = {
+		{"tiro", SoundWeaponName},
+		{"recarga", SoundWeaponName},
+		{"troca", SoundWeaponName},
+		{"sem_municao", SoundWeaponName},
+		{"inimigo_alerta", SoundEnemyName},
+		{"inimigo_tiro", SoundEnemyName},
+		{"inimigo_dor", SoundEnemyName},
+		{"inimigo_morte", SoundEnemyName},
+		{"item", SoundItemName},
+		{"porta_abre", SoundNoName},
+		{"porta_fecha", SoundNoName},
+		{"porta_trancada", SoundNoName},
+		{"porta_destranca", SoundNoName},
+		{"jogador_dor", SoundNoName},
+		{"jogador_morte", SoundNoName},
+		{"saida", SoundNoName}
+	};
+
+	bool weaponNamed(const std::map<int, WeaponDef>& weapons, const std::string& name)
+	{
+		for (std::map<int, WeaponDef>::const_iterator it = weapons.begin(); it != weapons.end(); ++it)
+			if (it->second.name == name)
+				return true;
+		return false;
+	}
+}
+
+bool soundEventTarget(const std::string& event, SoundTarget& target)
+{
+	for (std::size_t i = 0; i < sizeof(SOUND_EVENTS) / sizeof(SOUND_EVENTS[0]); ++i)
+		if (event == SOUND_EVENTS[i].name)
+		{
+			target = SOUND_EVENTS[i].target;
+			return true;
+		}
+	return false;
+}
+
+bool readSoundCatalog(const std::string& path, std::map<std::string, std::string>& out, std::vector<MapMessage>& messages,
+	const std::map<char, ItemDef>* items, const std::map<char, EnemyDef>* enemies, const std::map<int, WeaponDef>* weapons)
+{
+	out.clear();
+	std::ifstream file(path.c_str());
+	if (!file)
+	{
+		addMapError(messages, 0, "não foi possível abrir o catálogo de sons");
+		return false;
+	}
+
+	bool ok = true;
+	std::string line;
+	int lineNo = 0;
+	while (std::getline(file, line))
+	{
+		++lineNo;
+		trim(line);
+		if (line.empty() || line[0] == '#' || (line.size() >= 2 && line[0] == '/' && line[1] == '/'))
+			continue;
+
+		std::istringstream iss(line);
+		std::vector<std::string> words;
+		std::string word;
+		while (iss >> word)
+			words.push_back(word);
+		if (words.size() != 2 && words.size() != 3)
+		{
+			addMapError(messages, lineNo, "linha de som inválida (use 'evento arquivo' ou 'evento nome arquivo', sem espaços no caminho)");
+			ok = false;
+			continue;
+		}
+		const std::string& event = words[0];
+		std::string name = words.size() == 3 ? words[1] : std::string();
+		const std::string& soundPath = words.back();
+		std::string key = name.empty() ? event : event + " " + name;
+		if (out.find(key) != out.end())
+		{
+			addMapError(messages, lineNo, "som repetido para '" + key + "'");
+			ok = false;
+			continue;
+		}
+
+		SoundTarget target = SoundNoName;
+		if (!soundEventTarget(event, target))
+			addMapWarning(messages, lineNo, "evento de som desconhecido '" + event + "' (veja a lista em docs/05-assets.md)");
+		else if (!name.empty())
+		{
+			if (target == SoundNoName)
+				addMapWarning(messages, lineNo, "o evento '" + event + "' não aceita nome (vale para todos)");
+			else if (target == SoundWeaponName && weapons && !weaponNamed(*weapons, name))
+				addMapWarning(messages, lineNo, "arma '" + name + "' não existe no catálogo de armas");
+			else if (target == SoundEnemyName && enemies && !findEnemyByName(*enemies, name))
+				addMapWarning(messages, lineNo, "inimigo '" + name + "' não existe no catálogo de inimigos");
+			else if (target == SoundItemName && items && !findItemByName(*items, name))
+				addMapWarning(messages, lineNo, "item '" + name + "' não existe no catálogo de itens");
+		}
+		if (!std::ifstream(soundPath.c_str()))
+			addMapWarning(messages, lineNo, "arquivo de som não encontrado: " + soundPath);
+		out[key] = soundPath;
+	}
+	return ok;
+}

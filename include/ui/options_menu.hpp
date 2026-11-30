@@ -9,8 +9,8 @@
 class Input;
 struct Settings;
 
-// Menu de opções (Ctrl): sensibilidade do mouse, resolução, modo de tela e lado da arma, e o botão MAPAS.
-// Sensibilidade e lado da arma valem na hora; resolução e modo só ao APLICAR.
+// Menu de opções (Ctrl): sensibilidade do mouse, volume, resolução, modo de tela e lado da arma, e o botão MAPAS.
+// Sensibilidade, volume e lado da arma valem na hora; resolução e modo só ao APLICAR.
 // Desenhado com PixelText (scissor + glClear), sem shader nem fonte externa.
 class OptionsMenu
 {
@@ -36,6 +36,7 @@ class OptionsMenu
 		enum Row
 		{
 			RowSensitivity,
+			RowVolume,
 			RowResolution,
 			RowMode,
 			RowHand,
@@ -45,7 +46,7 @@ class OptionsMenu
 
 		int selectedRow;
 		int selectedButton;		// 0 APLICAR, 1 MAPAS, 2 VOLTAR
-		bool dragging;
+		int dragging;	// linha do slider sendo arrastado (RowSensitivity ou RowVolume), -1 = nenhum
 		std::vector<Resolution> resolutions;
 		int resolutionIndex;
 		DisplayMode pendingMode;

@@ -21,6 +21,7 @@ namespace
 	const char* ITEM_CATALOG = "data/items.txt";
 	const char* ENEMY_CATALOG = "data/enemies.txt";
 	const char* WEAPON_CATALOG = "data/weapons.txt";
+	const char* SOUND_CATALOG = "data/sounds.txt";
 	const char* SETTINGS_FILE = "settings.txt";
 	const char* MAPS_FOLDER = "maps";
 	const float MAX_DELTA = 0.05f;
@@ -127,6 +128,28 @@ void App::loadCatalogs()
 	printMapMessages(std::cerr, "data/", messages);
 	if (!ok)
 		throw std::runtime_error("Catálogo de itens, inimigos ou armas com erro");
+
+	// Som é opcional: catálogo com erro só avisa, e o que carregou toca.
+	messages.clear();
+	std::map<std::string, std::string> sounds;
+	readSoundCatalog(SOUND_CATALOG, sounds, messages, &this->items, &this->enemyDefs, &this->weaponDefs);
+	printMapMessages(std::cerr, SOUND_CATALOG, messages);
+	this->audio.loadCatalog(sounds);
+	this->audio.setVolume(this->settings.volume);
+}
+
+void App::playSounds()
+{
+	std::vector<SoundEvent>& sounds = this->scene.events().sounds;
+	if (sounds.empty())
+		return;
+	const Transform* transform = this->scene.transforms.get(this->scene.player);
+	const Camera* camera = this->scene.cameras.get(this->scene.player);
+	if (transform && camera)
+		this->audio.setListener(transform->position.x, transform->position.z, camera->yaw);
+	for (std::size_t i = 0; i < sounds.size(); ++i)
+		this->audio.play(sounds[i].event, sounds[i].name, sounds[i].positional, sounds[i].x, sounds[i].z);
+	sounds.clear();
 }
 
 PlayerLoadout App::initialLoadout() const
@@ -248,6 +271,7 @@ void App::updateMenu()
 
 	if (Camera* camera = this->scene.cameras.get(this->scene.player))
 		camera->mouseSensitivity = this->settings.mouseSensitivity;
+	this->audio.setVolume(this->settings.volume);
 	// Clique que fechou o menu não vira tiro.
 	if (!this->menuOpen)
 		if (WeaponInventory* weapons = this->scene.weapons.get(this->scene.player))
@@ -352,6 +376,7 @@ void App::run()
 			this->doorSystem.update(this->scene, dt);
 			this->pickupSystem.update(this->scene, this->weaponDefs);
 		}
+		this->playSounds();	// antes da troca de fase, que limpa os eventos
 
 		GameEvents& events = this->scene.events();
 		if (events.messageTimer > 0.0f)

@@ -72,6 +72,8 @@ namespace Combat
 		if (health->hp < 0)
 			health->hp = 0;
 		health->hurtTimer = 0.4f;
+		if (target == scene.player && amount > 0)
+			scene.events().play(health->hp <= 0 ? "jogador_morte" : "jogador_dor");
 	}
 
 	float currentSpread(float still, float moving, float moveBlend)

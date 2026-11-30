@@ -97,6 +97,25 @@ bool readEnemyCatalog(const std::string& path, std::map<char, EnemyDef>& out, st
 const ItemDef* findItemByName(const std::map<char, ItemDef>& items, const std::string& name);
 const EnemyDef* findEnemyByName(const std::map<char, EnemyDef>& enemies, const std::string& name);
 
+// Catálogo de sons (data/sounds.txt): "evento arquivo" (som padrão do evento) ou "evento nome arquivo"
+// (só para a arma, o inimigo ou o item com esse nome). A chave do mapa é "evento" ou "evento nome".
+// Os eventos são fixos no código (soundEventTarget); arquivos são WAV, caminho a partir da raiz do jogo.
+enum SoundTarget
+{
+	SoundNoName,		// evento sem sobrescrita por nome (portas, jogador, saída)
+	SoundWeaponName,	// nome = arma de data/weapons.txt
+	SoundEnemyName,		// nome = inimigo de data/enemies.txt
+	SoundItemName		// nome = item de data/items.txt
+};
+
+// Devolve false se o evento não existe.
+bool soundEventTarget(const std::string& event, SoundTarget& target);
+// Lê data/sounds.txt. Erros: linha mal formada, evento (ou evento + nome) repetido.
+// Avisos: evento desconhecido, nome que não existe no catálogo do evento (só confere os catálogos passados,
+// que podem ser nulos) e arquivo que não existe. Retorna false se houver erro.
+bool readSoundCatalog(const std::string& path, std::map<std::string, std::string>& out, std::vector<MapMessage>& messages,
+	const std::map<char, ItemDef>* items, const std::map<char, EnemyDef>* enemies, const std::map<int, WeaponDef>* weapons);
+
 // Um símbolo não pode ser item e inimigo ao mesmo tempo (erro). Retorna false se houver conflito.
 bool checkCatalogSymbols(const std::map<char, ItemDef>& items, const std::map<char, EnemyDef>& enemies,
 	std::vector<MapMessage>& messages);

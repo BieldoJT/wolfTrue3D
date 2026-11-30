@@ -16,13 +16,14 @@ namespace
 	const float VIEW_KICK = 0.5f;		// fração do recuo que a câmera mostra (o resto só a bala leva), estilo CS
 	const float MAX_REWIND = 0.25f;		// quanto o registro de acerto volta no tempo para achar o alvo (s)
 
-	void startReload(WeaponInventory& inv, const PlayerStats& stats, const WeaponDef& def)
+	void startReload(Scene& scene, WeaponInventory& inv, const PlayerStats& stats, const WeaponDef& def)
 	{
 		if (inv.reloadTimer > 0.0f || inv.clip[def.slot] >= def.magazine || stats.ammo <= 0)
 			return;
 		inv.reloadTimer = def.reloadTime > 0.0f ? def.reloadTime : 0.001f;
 		inv.reloadTotal = inv.reloadTimer;
 		inv.sprayIndex = 0;
+		scene.events().play("recarga", def.name);
 	}
 
 	void finishReload(WeaponInventory& inv, PlayerStats& stats, const WeaponDef& def)
@@ -189,7 +190,11 @@ void WeaponSystem::update(Scene& scene, const Input& input, float dt, const std:
 		bool wasLowering = inv->switchTimer > half;
 		inv->switchTimer -= dt;
 		if (wasLowering && inv->switchTimer <= half)
+		{
 			inv->current = inv->pendingSlot;
+			std::map<int, WeaponDef>::const_iterator raised = weapons.find(inv->current);
+			scene.events().play("troca", raised != weapons.end() ? raised->second.name : std::string());
+		}
 		if (inv->switchTimer <= 0.0f)
 		{
 			inv->switchTimer = 0.0f;
@@ -215,7 +220,7 @@ void WeaponSystem::update(Scene& scene, const Input& input, float dt, const std:
 
 	// Recarga
 	if (input.reload)
-		startReload(*inv, *stats, def);
+		startReload(scene, *inv, *stats, def);
 	if (inv->reloadTimer > 0.0f)
 	{
 		inv->reloadTimer -= dt;
@@ -242,7 +247,7 @@ void WeaponSystem::update(Scene& scene, const Input& input, float dt, const std:
 		// Pente vazio: recarrega sozinho (automática volta a atirar se o botão continuar apertado).
 		if (stats->ammo > 0)
 		{
-			startReload(*inv, *stats, def);
+			startReload(scene, *inv, *stats, def);
 			if (!def.automatic)
 				inv->triggerReady = false;
 		}
@@ -250,6 +255,7 @@ void WeaponSystem::update(Scene& scene, const Input& input, float dt, const std:
 		{
 			inv->triggerReady = false;
 			scene.events().show("SEM MUNICAO");
+			scene.events().play("sem_municao", def.name);
 		}
 		return;
 	}
@@ -257,6 +263,7 @@ void WeaponSystem::update(Scene& scene, const Input& input, float dt, const std:
 	inv->clip[def.slot] -= 1;
 	inv->cooldown = 1.0f / def.fireRate;
 	inv->flashTimer = FLASH_TIME;
+	scene.events().play("tiro", def.name);
 	if (!def.automatic)
 		inv->triggerReady = false;
 	// O tiro usa a dispersão e o recuo de antes dele (o primeiro tiro é preciso); depois os dois crescem.

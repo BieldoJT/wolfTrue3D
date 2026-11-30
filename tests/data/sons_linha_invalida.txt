@@ -1,0 +1,2 @@
+// Linha com palavras demais: erro
+tiro pistola sounds/tiro_pistola.wav extra

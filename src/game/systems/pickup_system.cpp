@@ -110,6 +110,7 @@ void PickupSystem::update(Scene& scene, const std::map<int, WeaponDef>& weapons)
 		if (!apply(scene, pickup.item, weapons))
 			continue;
 		pickup.collected = true;
+		scene.events().play("item", pickup.item.name);
 		if (MeshRenderer* renderer = scene.meshRenderers.get(id))
 			renderer->visible = false;
 	}

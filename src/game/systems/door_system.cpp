@@ -40,6 +40,12 @@ void DoorSystem::update(Scene& scene, float dt)
 		Door& door = scene.doors.at(i);
 		Transform* transform = scene.transforms.get(scene.doors.ownerAt(i));
 
+		// Som ao começar a abrir ou a fechar, venha o pedido do jogador, de um inimigo ou do próprio sistema.
+		if (door.state != door.heardState && (door.state == Door::Opening || door.state == Door::Closing))
+			scene.events().playAt(door.state == Door::Opening ? "porta_abre" : "porta_fecha", "",
+				door.closedPosition.x, door.closedPosition.z);
+		door.heardState = door.state;
+
 		if (door.state == Door::Opening)
 		{
 			door.openAmount += OPEN_SPEED * dt;

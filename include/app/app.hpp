@@ -4,6 +4,7 @@
 # include "app/settings.hpp"
 # include "platform/window.hpp"
 # include "platform/input.hpp"
+# include "platform/audio.hpp"
 # include "render/shader.hpp"
 # include "render/texture.hpp"
 # include "game/player_loadout.hpp"
@@ -30,6 +31,7 @@ class App
 	private:
 		Settings settings;	// antes de window: a janela nasce com a resolução/modo salvos
 		Window window;
+		Audio audio;	// depois da janela: o SDL já está iniciado
 		Input input;
 		TextureCatalog textures;
 		std::map<char, ItemDef> items;
@@ -69,6 +71,8 @@ class App
 		void updateMenu();
 		void drawMenu();
 		void drawHud();
+		// Toca os sons pedidos pelos sistemas neste quadro (ouvinte = câmera do jogador) e esvazia a lista.
+		void playSounds();
 		// Menu de seleção de mapas: abre (from: de onde veio) e trata a escolha.
 		void openMapMenu(bool fromOptions);
 		void updateMapMenu();

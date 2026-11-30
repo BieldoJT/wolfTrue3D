@@ -7,6 +7,7 @@ Princípio: **adicionar conteúdo = colocar um arquivo + uma linha num catálogo
 | Pasta | Conteúdo |
 |---|---|
 | `images/` | Texturas e sprites (PNG, carregados com stb_image) |
+| `sounds/` | Sons (WAV, carregados com o SDL2) |
 | `data/` | Catálogos de assets |
 | `maps/` | Mapas |
 | `shaders/` | GLSL |
@@ -85,16 +86,46 @@ O sprite ocupa a altura toda de uma célula (pés na linha de baixo do quadro). 
 
 Nada precisa ser recompilado. Comportamentos novos (voar, explodir, invocar) exigem código.
 
+## Catálogo de sons (existente)
+
+`data/sounds.txt`: uma linha por som, `evento arquivo` (som padrão do evento) ou `evento nome arquivo` (só para a arma, o inimigo ou o item com esse nome; vence o padrão).
+
+```
+tiro sounds/tiro_pistola.wav
+tiro metralhadora sounds/tiro_metralhadora.wav
+inimigo_morte robo sounds/robo_morte.wav
+```
+
+Os eventos são fixos no código (o jogo é quem sabe quando cada coisa acontece):
+
+| Evento | Quando | Nome aceito |
+|---|---|---|
+| `tiro`, `recarga`, `troca`, `sem_municao` | o jogador atira, começa a recarregar, saca a arma, aperta o gatilho sem munição | arma (`weapons.txt`) |
+| `inimigo_alerta`, `inimigo_tiro`, `inimigo_dor`, `inimigo_morte` | o inimigo vê o jogador, atira, leva tiro, morre | inimigo (`enemies.txt`) |
+| `item` | o jogador pega um item | item (`items.txt`) |
+| `porta_abre`, `porta_fecha`, `porta_trancada`, `porta_destranca` | a porta começa a abrir ou a fechar; o jogador tenta a porta trancada sem chave ou a destranca | — |
+| `jogador_dor`, `jogador_morte`, `saida` | o jogador leva dano, morre, aciona a saída | — |
+
+- **Arquivo**: WAV (PCM 8/16 bits ou float, mono ou estéreo, qualquer frequência; o jogo converte), caminho a partir da raiz do jogo e sem espaços.
+- **Posição**: sons de inimigos e portas caem com a distância (metade a 4 células, mudo a partir de 24) e saem mais do lado esquerdo ou direito conforme a câmera. Os do jogador tocam no meio.
+- **Volume** geral no menu de opções (VOLUME, salvo em `settings.txt`).
+- Até 16 sons ao mesmo tempo; o mais antigo cede lugar.
+- Erros (o jogo avisa e segue com os outros sons): linha mal formada e evento repetido. Avisos: evento desconhecido, nome que não existe no catálogo do evento e arquivo ausente. Confira com `./mapcheck ... --sounds data/sounds.txt` (com `--items`, `--enemies` e `--weapons` para conferir os nomes).
+- Sem placa de som (ou com o driver recusado) o jogo abre mudo, com um aviso.
+- **Trocar um som** = trocar o arquivo da linha, sem recompilar. **Som para um inimigo novo** = uma linha `inimigo_dor lobisomem sounds/uivo.wav`; sem ela, ele usa o som padrão do evento.
+
 ## Assets gerados por script
 
 Portas, interruptor de saída, sprites de itens, folhas dos três inimigos, armas em primeira pessoa e o `modelo_inimigo.png` são pixel art **gerada por código**: `python3 scripts/gerar-assets.py` (Python puro, sem dependências) recria os PNGs em `images/`. Para trocar o visual, edite o script ou substitua os PNGs mantendo os ids. Os desenhos são originais do projeto.
+
+Os sons de `sounds/` também são **sintetizados por código**: `python3 scripts/gerar-sons.py` (Python puro) recria os WAVs (22050 Hz, mono, 16 bits). Também são originais do projeto.
 
 ## Regras
 
 - Texturas de parede quadradas e potência de 2 (64×64 ou 128×128) para estilo e desempenho; folhas de sprite em tiras de quadros de 64×64 (256×64, 512×64).
 - Nomes de arquivo sem espaços em assets novos (o atual `CRVascodaGama png.png` é legado).
-- Respeitar licença: só adicionar assets próprios ou com licença livre; anotar a origem em `images/CREDITS.md`.
+- Respeitar licença: só adicionar assets próprios ou com licença livre; anotar a origem em `images/CREDITS.md` (imagens) ou `sounds/CREDITS.md` (sons).
 
 ## Futuro
 
-Importar texturas do próprio jogador pela UI do editor, e depois sons e modelos. Fora da v1.
+Importar texturas do próprio jogador pela UI do editor, e depois sons (hoje entram pelo catálogo, sem editor) e modelos. Fora da v1.

@@ -1,0 +1,5 @@
+// Só avisos: evento desconhecido, nome que não existe, evento sem nome com nome, arquivo ausente
+explosao sounds/tiro_pistola.wav
+inimigo_dor dragao sounds/inimigo_dor.wav
+porta_abre portao sounds/porta_abre.wav
+tiro sounds/nao_existe.wav

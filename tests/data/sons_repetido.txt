@@ -1,0 +1,3 @@
+// Evento repetido: erro
+tiro sounds/tiro_pistola.wav
+tiro sounds/tiro_metralhadora.wav

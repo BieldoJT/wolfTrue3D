@@ -33,10 +33,10 @@ Abre o editor → desenha paredes na grade → escolhe texturas do catálogo →
 
 - Multiplayer.
 - Edição dentro do jogo (modo build in-game).
-- Importar modelos 3D ou sons próprios (v1 cobre só texturas; o resto vem depois).
+- Importar modelos 3D ou sons próprios pelo editor (v1 importa só texturas; um som próprio já entra trocando o arquivo no `data/sounds.txt`).
 - Compartilhar mundos em pacote/online.
 - Paredes não alinhadas à grade, andares múltiplos, rampas.
 
 ## Estado atual (resumo)
 
-Já existe: mapas em grade com várias texturas, chão e teto, portas (comuns e trancadas), itens, saída e troca de fase, HUD, combate (pistola e metralhadora hitscan, inimigos com IA e três tipos no catálogo), menu de opções, menu de seleção de mapas, o validador `mapcheck`, o formato de mapa v1 (com migração do v0) e o editor de mapas `wolf-editor`. Veja o [roadmap](06-roadmap.md) para o resto.
+Já existe: mapas em grade com várias texturas, chão e teto, portas (comuns e trancadas), itens, saída e troca de fase, HUD, combate (pistola e metralhadora hitscan, inimigos com IA e três tipos no catálogo), menu de opções, menu de seleção de mapas, sons (catálogo `data/sounds.txt`), o validador `mapcheck`, o formato de mapa v1 (com migração do v0) e o editor de mapas `wolf-editor`. Veja o [roadmap](06-roadmap.md) para o resto.

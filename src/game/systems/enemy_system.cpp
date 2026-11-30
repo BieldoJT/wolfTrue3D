@@ -229,6 +229,7 @@ void EnemySystem::update(Scene& scene, float dt, const std::map<char, ItemDef>& 
 			enemy.state = Enemy::Dead;
 			renderer->frame = Enemy::FrameDead;
 			scene.colliders.remove(id);
+			scene.events().playAt("inimigo_morte", enemy.def.name, t->position.x, t->position.z);
 			if (enemy.def.drop != '\0')
 			{
 				Drop drop = {enemy.def.drop, t->position.x, t->position.z};
@@ -245,6 +246,7 @@ void EnemySystem::update(Scene& scene, float dt, const std::map<char, ItemDef>& 
 		int row = grid.cellAt(t->position.z);
 
 		// Levou tiro: dor rápida e passa a saber onde o jogador está.
+		bool wasAlerted = enemy.alerted;
 		bool hurt = health->hp < enemy.lastHp;
 		enemy.lastHp = health->hp;
 		if (hurt)
@@ -252,6 +254,7 @@ void EnemySystem::update(Scene& scene, float dt, const std::map<char, ItemDef>& 
 			enemy.state = Enemy::Pain;
 			enemy.timer = 0.0f;
 			enemy.alerted = true;
+			scene.events().playAt("inimigo_dor", enemy.def.name, t->position.x, t->position.z);
 		}
 
 		enemy.sightTimer -= dt;
@@ -263,6 +266,9 @@ void EnemySystem::update(Scene& scene, float dt, const std::map<char, ItemDef>& 
 			if (sees)
 				enemy.alerted = true;
 		}
+		// Viu o jogador agora (quem levou tiro já gritou de dor; quem ouviu um tiro fica quieto).
+		if (!wasAlerted && enemy.alerted && !hurt)
+			scene.events().playAt("inimigo_alerta", enemy.def.name, t->position.x, t->position.z);
 		if (enemy.state == Enemy::Patrol && enemy.alerted && playerAlive)
 		{
 			enemy.state = Enemy::Chase;
@@ -325,6 +331,7 @@ void EnemySystem::update(Scene& scene, float dt, const std::map<char, ItemDef>& 
 								Combat::randomRange(enemy.def.damageMin, enemy.def.damageMax));
 						enemy.state = Enemy::Shoot;
 						enemy.fireCooldown = 1.0f / enemy.def.fireRate;
+						scene.events().playAt("inimigo_tiro", enemy.def.name, t->position.x, t->position.z);
 					}
 					else
 						enemy.state = Enemy::Chase;

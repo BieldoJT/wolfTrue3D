@@ -7,7 +7,7 @@ Marque `[x]` ao concluir. Cada fase deve terminar jogável/testável. Não adian
 - [x] Janela SDL2 + contexto OpenGL
 - [x] Shaders, malha de cubo, texturas
 - [x] Câmera FPS com mouse look livre  (modo relativo nativo do SDL)
-- [x] Menu de opções (Ctrl): sensibilidade do mouse, resolução, modo de tela (janela, janela sem borda, tela cheia) e lado da arma (direita/esquerda), salvos em `settings.txt`
+- [x] Menu de opções (Ctrl): sensibilidade do mouse, volume, resolução, modo de tela (janela, janela sem borda, tela cheia) e lado da arma (direita/esquerda), salvos em `settings.txt`
 - [x] Mapa em grade carregado de arquivo + catálogo de texturas
 - [x] Colisão do jogador com paredes
 - [x] `make deps` e GLM vendido
@@ -65,7 +65,7 @@ Trocar o tiro "acerta onde a mira aponta" por um modelo de **bala com direção*
 ## Fase 7 — Polimento e criação
 
 - [x] Menu de seleção de mapas (`./wolf` sem argumento, botão MAPAS das opções e tecla M nas telas de fim e de morte)
-- [ ] Sons básicos
+- [x] Sons básicos (catálogo `data/sounds.txt` por evento com sobrescrita por arma/inimigo/item, som posicional, volume nas opções)
 - [ ] Importar texturas próprias pelo editor
 - [ ] Documentação para criadores (como fazer seu mundo)
 
