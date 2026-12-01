@@ -474,6 +474,14 @@ class Gun:
     def poly(self, pts, color, dx=0.0, dy=0.0):
         self.sketch.poly([self.at((p[0] + dx, p[1] + dy)) for p in pts], color)
 
+    def bar(self, p0, p1, width, color):
+        """Segmento grosso de p0 a p1 (no espaço da arma), para guarda-mato e dedos."""
+        dx, dy = p1[0] - p0[0], p1[1] - p0[1]
+        length = math.hypot(dx, dy) or 1.0
+        nx, ny = -dy / length * width * 0.5, dx / length * width * 0.5
+        self.poly([(p0[0] + nx, p0[1] + ny), (p1[0] + nx, p1[1] + ny), (p1[0] - nx, p1[1] - ny),
+                   (p0[0] - nx, p0[1] - ny)], color)
+
 
 def pivot_for(muzzle_local, angle, scale):
     """Ponto da mão que deixa a ponta do cano da pose parada em WEAPON_MUZZLE."""
@@ -513,8 +521,60 @@ PISTOL_SCALE = (1.35, 0.7)
 
 
 def pistol_mag(gun, off, color_body=(30, 31, 36)):
-    gun.poly([(-5, 40), (13, 38), (17, 62), (-1, 64)], color_body, 0, off)
-    gun.poly([(-3, 60), (17, 58), (18, 64), (-2, 66)], (95, 98, 108), 0, off)
+    gun.poly([(-3, 40), (15, 37), (21, 60), (3, 64)], color_body, 0, off)
+    gun.poly([(1, 58), (22, 54), (24, 61), (2, 66)], (95, 98, 108), 0, off)
+
+
+GRIP = (52, 55, 62)
+GRIP_LIGHT = (78, 81, 92)
+GRIP_DOT = (32, 33, 38)
+FRAME_DARK = (26, 27, 31)
+
+
+def pistol_grip(gun, mag_in):
+    """Cabo à mostra: polímero com painel quadriculado, dorso claro, cauda de castor e a base do pente."""
+    gun.poly([(-12, 1), (13, 1), (15, 10), (-9, 10)], FRAME_DARK)		# armação sob o ferrolho
+    gun.poly([(-9, 6), (13, 6), (24, 50), (3, 55)], GRIP)
+    gun.poly([(-9, 6), (-4, 6), (7, 53), (3, 55)], GRIP_LIGHT)		# dorso (costas do cabo)
+    gun.poly([(-14, 1), (-6, 1), (-5, 9), (-13, 7)], GRIP_LIGHT)		# cauda de castor
+    for gy in range(13, 49, 4):	# quadriculado do painel
+        for k in range(3):
+            x = 1.5 + k * 4.2 + (gy - 6) * 0.24
+            gun.poly([(x, gy), (x + 2, gy), (x + 2, gy + 2), (x, gy + 2)], GRIP_DOT)
+    if mag_in:
+        gun.poly([(3, 52), (24, 48), (26, 55), (4, 59)], (95, 98, 108))	# base do pente
+        gun.poly([(4, 57), (26, 53), (26, 55), (4, 59)], (60, 62, 70))
+
+
+def pistol_guard(gun):
+    """Guarda-mato e gatilho. Vista de trás e de cima, a parte de baixo da arma aparece logo abaixo e à direita
+    do ferrolho, por cima do alto do cabo (do lado direito, que é o que se vê)."""
+    gun.bar((12, 3), (22, 5), 2.6, FRAME_DARK)
+    gun.bar((22, 5), (24, 13), 2.6, FRAME_DARK)
+    gun.bar((24, 13), (16, 16), 2.6, FRAME_DARK)
+    gun.bar((16, 7), (18, 12), 2.0, (78, 80, 90))			# gatilho
+
+
+def pistol_hand(gun):
+    """Mão direita segurando o cabo por baixo: polegar pela esquerda, indicador no gatilho e três dedos
+    dobrados na frente do cabo, deixando o alto do cabo, o guarda-mato e a base do pente à mostra."""
+    gun.poly([(-10, 31), (10, 28), (27, 38), (30, 52), (12, 61), (-6, 55)], SKIN)	# costas da mão
+    gun.poly([(-10, 31), (10, 28), (11, 32), (-9, 35)], SKIN_DARK)			# dobra entre polegar e indicador
+    gun.poly([(-6, 55), (12, 61), (13, 64), (-5, 59)], SKIN_DARK)
+    # polegar ao longo do lado esquerdo da armação
+    gun.poly([(-14, 33), (-8, 30), (-11, 2), (-16, 4)], SKIN)
+    gun.poly([(-14, 33), (-12, 32), (-14, 3), (-16, 4)], SKIN_DARK)
+    gun.poly([(-15.5, 6), (-11.5, 5), (-11, 2), (-15, 3)], (232, 196, 170))		# unha
+    # indicador: sai da mão, sobe pela frente do cabo e entra no guarda-mato até o gatilho
+    gun.bar((14, 30), (21, 19), 5.2, SKIN)
+    gun.bar((21, 19), (18.5, 11), 4.4, SKIN)
+    gun.bar((21.5, 20), (20.8, 17.5), 4.4, SKIN_DARK)					# junta
+    # três dedos dobrados na frente do cabo (nós e dobras)
+    for y in (36, 44, 52):
+        x = 26 + (y - 36) * 0.24
+        gun.poly([(x - 6, y - 3.4), (x + 4, y - 3.8), (x + 5.5, y + 3.2), (x - 5, y + 3.6)], SKIN2)
+        gun.poly([(x + 2.5, y - 3.7), (x + 4, y - 3.8), (x + 5.5, y + 3.2), (x + 4, y + 3.3)], SKIN_DARK)
+        gun.poly([(x - 6, y + 2.3), (x + 5, y + 2), (x + 5.5, y + 3.2), (x - 5, y + 3.6)], SKIN_DARK)
 
 
 def draw_pistol(sketch, pose):
@@ -526,13 +586,9 @@ def draw_pistol(sketch, pose):
     mag = pose.get("mag")
     if mag is not None:
         pistol_mag(gun, mag)
-    grip = (38, 40, 46)
-    gun.poly([(-10, 0), (12, 0), (12, 7), (-10, 7)], (26, 27, 31))
-    gun.poly([(-9, 4), (12, 4), (20, 40), (-1, 44)], grip)
-    # mão em volta do cabo
-    gun.poly([(-14, 8), (14, 6), (26, 30), (30, 52), (4, 60), (-10, 34)], SKIN)
-    gun.poly([(16, 14), (26, 30), (24, 34), (14, 18)], SKIN_DARK)
-    gun.poly([(-12, 30), (4, 56), (2, 58), (-13, 34)], SKIN_DARK)
+    pistol_grip(gun, mag is None and pose.get("held") is None)
+    pistol_guard(gun)
+    pistol_hand(gun)
     # ferrolho: face de cima clara, lateral direita mais escura, serrilhado atrás
     top = [(-13, 0), (3, 0), (1, -62), (-6, -62)]
     side = [(3, 0), (13, 0), (6, -62), (1, -62)]
@@ -548,14 +604,6 @@ def draw_pistol(sketch, pose):
     gun.poly([(-11, -1), (-7, -1), (-7, -7), (-11, -7)], (30, 30, 34), 0, slide)
     gun.poly([(-3, -1), (1, -1), (1, -7), (-3, -7)], (30, 30, 34), 0, slide)
     gun.poly([(-4, -57), (0, -57), (0, -66), (-4, -66)], (30, 30, 34), 0, slide)
-    # polegar pelo lado esquerdo e indicador esticado na lateral
-    gun.poly([(-17, 6), (-11, 6), (-10, -18), (-15, -16)], SKIN)
-    gun.poly([(-17, 6), (-15, 6), (-14, -16), (-15, -16)], SKIN_DARK)
-    gun.poly([(-14, -12), (-11, -12), (-10.5, -17), (-14.5, -15.5)], (232, 196, 170))
-    gun.poly([(11, 6), (16, 6), (13, -20), (9, -20)], SKIN2)
-    for y in (12, 22, 32):	# dobras dos dedos
-        gun.poly([(7 + y * 0.35, y), (12 + y * 0.35, y - 1), (12.5 + y * 0.35, y + 0.6), (7.5 + y * 0.35, y + 1.6)],
-                 SKIN_DARK)
     held = pose.get("held")
     if held is not None:
         pistol_mag(gun, held)

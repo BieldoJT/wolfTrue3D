@@ -73,7 +73,7 @@ Trocar o tiro "acerta onde a mira aponta" por um modelo de **bala com direção*
 
 - [x] Folha de inimigo com 8 direções e quadros de morte e de corpo (linha `animacao` no `enemies.txt`; folhas antigas continuam valendo)
 - [x] Sprites 3D pré-renderizados dos inimigos (8 direções, morte e corpo animado: sangue do soldado, fumaça do robô, poça borbulhando do slime)
-- [ ] Pistola com o cabo visível
+- [x] Pistola com o cabo visível (cabo quadriculado, guarda-mato, indicador no gatilho e base do pente)
 
 ## Depois (backlog)
 
