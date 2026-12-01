@@ -268,10 +268,28 @@ void EditorApp::testInGame()
 	}
 	if (!this->saveTo(path))
 		return;
-	if (EditorFiles::launch(EditorFiles::gameCommand(path)))
+	// O jogo fica ao lado do editor (mesma pasta dos executáveis), não importa de onde o editor foi aberto.
+	std::string baseDir;
+	if (char* base = SDL_GetBasePath())
+	{
+		baseDir = base;
+		SDL_free(base);
+	}
+	std::string game = EditorFiles::findGame(baseDir);
+	if (game.empty())
+	{
+#ifdef _WIN32
+		this->setStatus("NAO ACHEI WOLF.EXE NA PASTA DO EDITOR (COPIE OS DOIS .EXE JUNTOS)", UiColors::ERROR);
+#else
+		this->setStatus("NAO ACHEI ./WOLF NA PASTA DO EDITOR (COMPILE COM MAKE)", UiColors::ERROR);
+#endif
+		return;
+	}
+	std::string error;
+	if (EditorFiles::launchGame(game, path, error))
 		this->setStatus("JOGO ABERTO COM " + path, UiColors::OK);
 	else
-		this->setStatus("NAO FOI POSSIVEL ABRIR O JOGO (COMPILE COM MAKE)", UiColors::ERROR);
+		this->setStatus("NAO FOI POSSIVEL ABRIR O JOGO: " + error, UiColors::ERROR);
 }
 
 void EditorApp::openImport()

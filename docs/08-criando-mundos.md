@@ -24,6 +24,7 @@ make          # compila ./wolf (jogo) e ./wolf-editor (editor)
 - Gere os `.exe` no Linux/WSL com `make deps-win` (uma vez) e `make win`.
 - Copie para o Windows `wolf.exe`, `wolf-editor.exe`, `SDL2.dll` e as pastas `data/`, `maps/`, `shaders/`, `images/` e `sounds/`, tudo na mesma pasta.
 - Abra o jogo e o editor **dessa pasta**: eles procuram os arquivos a partir dela.
+- O TESTAR (F5) do editor abre o `wolf.exe` que está ao lado do `wolf-editor.exe`, então mantenha os dois juntos. Pode rodar direto da pasta do WSL (`\\wsl.localhost\...`) ou de uma cópia em `C:\`.
 
 No jogo:
 - **WASD** anda, o mouse olha, o **botão esquerdo** atira, **R** recarrega, **1** e **2** trocam de arma.

@@ -200,6 +200,27 @@ namespace
 		rmdir(dir.c_str());
 	}
 
+	void testFindGame()
+	{
+		// O jogo é achado na pasta do editor; sem ele lá, na pasta atual (a raiz do projeto, onde o make test roda).
+		const std::string dir = "tests/.tmp-jogo";
+		mkdir(dir.c_str(), 0755);
+		const std::string beside = dir + "/" + EditorFiles::gameFileName();
+		writeFile(beside, "jogo");
+		check(EditorFiles::findGame(dir) == beside && EditorFiles::findGame(dir + "/") == beside,
+			"acha o jogo na pasta do editor");
+		std::remove(beside.c_str());
+		bool here = std::ifstream(EditorFiles::gameFileName()).good();
+		std::string fallback = EditorFiles::findGame(dir);
+		check(here ? fallback == std::string("./") + EditorFiles::gameFileName() : fallback.empty(),
+			"sem jogo na pasta do editor, procura na pasta atual");
+		check(EditorFiles::findGame("tests/.nao-existe") == fallback, "pasta do editor inexistente cai na atual");
+		rmdir(dir.c_str());
+
+		std::string error;
+		check(!EditorFiles::launchGame("jogo", "maps/a'b.txt", error) && !error.empty(), "caminho com aspas não abre");
+	}
+
 	void testRoundTrip()
 	{
 		EditorDocument doc;
@@ -232,6 +253,7 @@ int main()
 	testUndo();
 	testRoundTrip();
 	testImport();
+	testFindGame();
 	if (failures > 0)
 	{
 		std::cout << failures << " de " << checks << " verificações do editor falharam." << std::endl;

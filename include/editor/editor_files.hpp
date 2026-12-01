@@ -11,10 +11,15 @@ namespace EditorFiles
 {
 	// Nome aceito em "Salvar como": letras, números, '-' e '_' (sem pasta nem extensão).
 	bool validName(const std::string& name);
-	// Comando que abre o jogo no mapa, em segundo plano ("./wolf" no Linux, "wolf.exe" no Windows).
-	std::string gameCommand(const std::string& mapPath);
-	// Roda o comando (std::system). WOLF_EDITOR_DRYRUN no ambiente só imprime (testes).
-	bool launch(const std::string& command);
+	// Nome do executável do jogo: "wolf.exe" no Windows, "wolf" no Linux.
+	const char* gameFileName();
+	// Caminho do jogo: primeiro na pasta do editor (baseDir, de SDL_GetBasePath; pode ser vazio), depois na
+	// pasta atual. "" se não achar. Não depende da pasta atual quando os dois executáveis estão juntos.
+	std::string findGame(const std::string& baseDir);
+	// Abre o jogo no mapa em segundo plano, sem passar pelo shell do Windows (o cmd.exe não aceita pasta de rede,
+	// como \\wsl.localhost\..., como pasta atual). O jogo herda a pasta atual do editor (data/, maps/).
+	// WOLF_EDITOR_DRYRUN no ambiente só imprime "[testar] jogo mapa" (testes). Em falha, error diz o motivo.
+	bool launchGame(const std::string& gamePath, const std::string& mapPath, std::string& error);
 
 	// --- Importar texturas ---
 	// Extensão que o stb_image abre: .png, .jpg, .jpeg, .bmp, .tga (maiúsculas ou minúsculas).
