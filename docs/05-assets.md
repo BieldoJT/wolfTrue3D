@@ -133,7 +133,17 @@ Os eventos são fixos no código (o jogo é quem sabe quando cada coisa acontece
 
 ## Assets gerados por script
 
-Portas, interruptor de saída, sprites de itens, folhas dos três inimigos, armas em primeira pessoa e o `modelo_inimigo.png` são pixel art **gerada por código**: `python3 scripts/gerar-assets.py` (Python puro, sem dependências) recria os PNGs em `images/`. Para trocar o visual, edite o script ou substitua os PNGs mantendo os ids. Os desenhos são originais do projeto.
+Portas, interruptor de saída, sprites de itens, folhas dos três inimigos, armas em primeira pessoa e o `modelo_inimigo.png` são pixel art **gerada por código**: `python3 scripts/gerar-assets.py` (Python puro, sem dependências, alguns segundos) recria os PNGs em `images/`. Para trocar o visual, edite o script ou substitua os PNGs mantendo os ids. Os desenhos são originais do projeto.
+
+**Inimigos em 3D pré-renderizado** (como os sprites do Doom):
+- Os três inimigos são modelos 3D montados com caixas, elipsoides e cilindros em `scripts/inimigos3d.py`. Cada um é uma função `pose(tipo, i, n)` para parado, andar, mirar, atirar, dor, morte e corpo.
+- `scripts/sprites3d.py` renderiza o modelo em pixels nas 8 direções:
+  - um raio por pixel, com luz em 4 tons, contorno escuro e linhas nas quinas;
+  - a câmera fica a 15° acima, subindo para 24° na morte e no corpo, para a poça e o corpo no chão aparecerem;
+  - o que fica no chão à frente do inimigo é levantado até encostar na base do quadro (`ground_lift`).
+- Partículas (sangue, fumaça, bolhas, faíscas) são esferas que andam com o tempo. No corpo, o tempo dá a volta, então o último quadro emenda com o primeiro.
+- Os três geram folhas de 2432×1024, em paralelo.
+- Para um inimigo novo nesse estilo, acrescente um modelo em `POSES`/`SIZES` (largura e altura do catálogo) e a folha em `ENEMY_SHEETS` no `gerar-assets.py`.
 
 Os sons de `sounds/` também são **sintetizados por código**: `python3 scripts/gerar-sons.py` (Python puro) recria os WAVs (22050 Hz, mono, 16 bits). Também são originais do projeto.
 

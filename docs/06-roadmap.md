@@ -72,7 +72,7 @@ Trocar o tiro "acerta onde a mira aponta" por um modelo de **bala com direção*
 ## Fase 8 — Visual dos inimigos e armas
 
 - [x] Folha de inimigo com 8 direções e quadros de morte e de corpo (linha `animacao` no `enemies.txt`; folhas antigas continuam valendo)
-- [ ] Sprites 3D pré-renderizados dos inimigos (8 direções, morte e corpo animado)
+- [x] Sprites 3D pré-renderizados dos inimigos (8 direções, morte e corpo animado: sangue do soldado, fumaça do robô, poça borbulhando do slime)
 - [ ] Pistola com o cabo visível
 
 ## Depois (backlog)
