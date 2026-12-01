@@ -24,7 +24,7 @@
 
 ## Testar
 
-Compilar com `make` e rodar `./wolf`. Para mudanças visuais, conferir no jogo real, não só na compilação.
+Compilar com `make` e rodar `./wolf` (menu de mapas) ou `./wolf maps/x.txt`. Para mudanças visuais, conferir no jogo real, não só na compilação.
 
 ### Windows
 

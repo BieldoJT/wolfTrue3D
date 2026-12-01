@@ -43,7 +43,7 @@ for mapa in maps/*.txt; do
 done
 
 # Catálogos com erro: o mapcheck deve recusar (código 1 e linha de erro).
-for caso in "--enemies tests/data/inimigos_conflito.txt" "--weapons tests/data/armas_invalidas.txt" "--weapons tests/data/armas_dispersao_invalida.txt" "--weapons tests/data/armas_bloom_invalido.txt" "--weapons tests/data/armas_recuo_sem_arma.txt" "--weapons tests/data/armas_recuo_ponto_invalido.txt" "--weapons tests/data/armas_recuo_recuperacao.txt" "--enemies tests/data/inimigos_tamanho_invalido.txt" "--enemies tests/data/inimigos_nome_repetido.txt"; do
+for caso in "--enemies tests/data/inimigos_conflito.txt" "--weapons tests/data/armas_invalidas.txt" "--weapons tests/data/armas_dispersao_invalida.txt" "--weapons tests/data/armas_bloom_invalido.txt" "--weapons tests/data/armas_recuo_sem_arma.txt" "--weapons tests/data/armas_recuo_ponto_invalido.txt" "--weapons tests/data/armas_recuo_recuperacao.txt" "--enemies tests/data/inimigos_tamanho_invalido.txt" "--enemies tests/data/inimigos_nome_repetido.txt" "--sounds tests/data/sons_linha_invalida.txt" "--sounds tests/data/sons_repetido.txt"; do
 	total=$((total + 1))
 	saida=$(./mapcheck --catalog "$CATALOG" --items "$ITEMS" $caso tests/maps/ok.txt)
 	if [ $? -eq 1 ] && grep -q ': erro:' <<<"$saida"; then
@@ -54,6 +54,26 @@ for caso in "--enemies tests/data/inimigos_conflito.txt" "--weapons tests/data/a
 		falhas=$((falhas + 1))
 	fi
 done
+
+# Catálogo de sons: o do jogo não tem aviso; o de avisos carrega (código 0) e avisa cada linha.
+total=$((total + 1))
+saida=$(./mapcheck --catalog "$CATALOG" --items "$ITEMS" --enemies "$ENEMIES" --weapons "$WEAPONS" --sounds data/sounds.txt tests/maps/ok.txt)
+if [ $? -eq 0 ] && ! grep -q ': aviso:\|: erro:' <<<"$saida"; then
+	echo "ok    catálogo data/sounds.txt (sem avisos)"
+else
+	echo "FALHA catálogo data/sounds.txt: esperado sem avisos"
+	echo "$saida" | sed 's/^/      /'
+	falhas=$((falhas + 1))
+fi
+total=$((total + 1))
+saida=$(./mapcheck --catalog "$CATALOG" --items "$ITEMS" --enemies "$ENEMIES" --weapons "$WEAPONS" --sounds tests/data/sons_avisos.txt tests/maps/ok.txt)
+if [ $? -eq 0 ] && [ "$(grep -c 'sons_avisos.txt:[0-9]*: aviso:' <<<"$saida")" -eq 4 ]; then
+	echo "ok    catálogo tests/data/sons_avisos.txt (4 avisos)"
+else
+	echo "FALHA catálogo tests/data/sons_avisos.txt: esperado 4 avisos"
+	echo "$saida" | sed 's/^/      /'
+	falhas=$((falhas + 1))
+fi
 
 # Migração v0 -> v1: todo caso que carrega (ok/aviso) migra sem erro, e migrar de novo não muda nada.
 TMP=$(mktemp -d)

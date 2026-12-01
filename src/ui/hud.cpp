@@ -109,7 +109,7 @@ void Hud::drawGameOver(Window& window)
 	PixelText::rect(0, 0, w, h, 0.04f, 0.04f, 0.06f, h);
 	PixelText::centered("FIM DE JOGO", h / 2 - 20 * s, s * 3, 0.95f, 0.75f, 0.2f, w, h);
 	PixelText::centered("VOCE CHEGOU A SAIDA!", h / 2 + 6 * s, s, 1.0f, 1.0f, 1.0f, w, h);
-	PixelText::centered("ENTER RECOMECA    ESC SAI", h / 2 + 20 * s, s, 0.7f, 0.7f, 0.75f, w, h);
+	PixelText::centered("ENTER RECOMECA   M MAPAS   ESC SAI", h / 2 + 20 * s, s, 0.7f, 0.7f, 0.75f, w, h);
 	glDisable(GL_SCISSOR_TEST);
 }
 
@@ -122,6 +122,6 @@ void Hud::drawDeath(Window& window)
 	glEnable(GL_SCISSOR_TEST);
 	PixelText::rect(0, 0, w, h, 0.25f, 0.02f, 0.02f, h);
 	PixelText::centered("VOCE MORREU", h / 2 - 20 * s, s * 3, 1.0f, 0.35f, 0.3f, w, h);
-	PixelText::centered("ENTER TENTA DE NOVO    ESC SAI", h / 2 + 8 * s, s, 0.9f, 0.85f, 0.85f, w, h);
+	PixelText::centered("ENTER TENTA DE NOVO   M MAPAS   ESC SAI", h / 2 + 8 * s, s, 0.9f, 0.85f, 0.85f, w, h);
 	glDisable(GL_SCISSOR_TEST);
 }

@@ -24,6 +24,7 @@ bool EditorInput::poll(SDL_Window* window, int drawWidth, int drawHeight, int ti
 	this->wheel = 0;
 	this->key = 0;
 	this->text.clear();
+	this->dropped.clear();
 
 	// Editor só redesenha quando algo acontece: espera o primeiro evento e esvazia a fila.
 	SDL_Event event;
@@ -79,6 +80,13 @@ bool EditorInput::poll(SDL_Window* window, int drawWidth, int drawHeight, int ti
 					break;
 				case SDL_TEXTINPUT:
 					this->text += event.text.text;
+					break;
+				case SDL_DROPFILE:
+					if (event.drop.file)
+					{
+						this->dropped.push_back(event.drop.file);
+						SDL_free(event.drop.file);
+					}
 					break;
 				default:
 					break;

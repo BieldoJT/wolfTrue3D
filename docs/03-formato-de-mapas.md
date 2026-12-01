@@ -42,7 +42,7 @@ item chave 13 1
 ### Cabeçalho
 
 - `version 1`: obrigatório no v1 e antes da grade. Sem `version` o arquivo é lido como v0; outra versão é erro (o arquivo não é lido).
-- `name <texto>`: nome do mapa (para o menu de seleção de mapas, Fase 7).
+- `name <texto>`: nome do mapa, mostrado no menu de seleção de mapas (sem `name`, o menu mostra o arquivo).
 - `next <arquivo>`: próximo mapa, **relativo à pasta deste mapa**. Sem `next`, acionar a saída encerra o jogo (tela de fim).
 - `wall <id>`: textura de `#`; `wall <1-9> <id>`: textura das paredes de símbolo `1`-`9`. Símbolo sem linha `wall` usa a textura de `#` (aviso).
 - `floor <id>` / `ceiling <id>`: chão e teto (padrão `1`; a textura se repete uma vez por célula).

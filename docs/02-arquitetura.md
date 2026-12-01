@@ -14,13 +14,13 @@ Ambos compartilham uma **biblioteca de formato de mapa** (parser/serializador + 
 | Pasta | Responsabilidade |
 |---|---|
 | `app/` | Ciclo de vida: init, loop principal, encerramento; `Settings` (opções do jogador em `settings.txt`) |
-| `map/` | Biblioteca de formato: parser, validador e catálogos (texturas, itens, inimigos, armas), sem SDL/GL (compartilhada com `mapcheck` e o editor) |
-| `platform/` | Janela SDL2 (resolução e modo: janela, janela sem borda, tela cheia) e entrada (teclado/mouse) |
+| `map/` | Biblioteca de formato: parser, validador, catálogos (texturas, itens, inimigos, armas) e `MapFiles` (listar os mapas de uma pasta), sem SDL/GL (compartilhada com `mapcheck` e o editor) |
+| `platform/` | Janela SDL2 (resolução e modo: janela, janela sem borda, tela cheia), entrada (teclado/mouse) e `Audio` (SDL2 puro, mixer próprio) |
 | `render/` | `Shader`, `Mesh`, `Texture` — wrappers de OpenGL |
 | `game/` | `Scene` e `ComponentStore` (ECS por tipo), `MapGrid`, `GameEvents`, `Combat` (linha de visão, raios, dano), `PlayerLoadout` |
 | `game/components/` | `Transform`, `Camera`, `MeshRenderer`, `Collider`, `Door`, `Pickup`, `PlayerStats`, `Health`, `Enemy`, `WeaponInventory` |
 | `game/systems/` | `CameraSystem`, `MapBuildSystem`, `InteractionSystem`, `WeaponSystem`, `EnemySystem`, `DoorSystem`, `PickupSystem`, `RenderSystem` |
-| `ui/` | `PixelText` (retângulos e fonte 5×7 via scissor), `Hud`, `OptionsMenu` |
+| `ui/` | `PixelText` (retângulos e fonte 5×7 via scissor), `Hud`, `OptionsMenu`, `MapMenu` (seleção de mapas) |
 
 ## Modelo de entidades
 
@@ -30,11 +30,15 @@ Ambos compartilham uma **biblioteca de formato de mapa** (parser/serializador + 
 
 Fluxo atual:
 
-1. `App` lê os catálogos de texturas, itens, inimigos e armas, chama `loadMapFile` + `validateMap` (módulo `map/`) e imprime erros/avisos; com erro, encerra.
+1. `App` lê os catálogos de texturas, itens, inimigos e armas. Sem mapa no argumento, abre o `MapMenu`: ele lista `maps/` (`MapFiles::listMaps`), valida cada mapa e mostra o `name`; os que têm erro aparecem em vermelho e não abrem. Com o mapa escolhido (ou vindo do argumento), chama `loadMapFile` + `validateMap` (módulo `map/`) e imprime erros/avisos; com erro, um mapa do argumento encerra o jogo e um do menu só mostra o erro na tela.
 2. `MapBuildSystem` recebe o `MapData` validado, preenche o `MapGrid` da `Scene` e cria chão, teto, um cubo por parede/`X`, uma folha fina por porta (`Door`), um sprite por item (`Pickup`), um sprite animado por inimigo (`Enemy` + `Health` + `Collider`) e o jogador (`Camera`, `Collider`, `PlayerStats`, `Health`, `WeaponInventory`, vindos do `PlayerLoadout`).
 3. A cada quadro (pausado com o menu aberto): `CameraSystem` move o jogador (paredes, portas fechadas e inimigos vivos bloqueiam); `InteractionSystem` usa portas/interruptor com E; `WeaponSystem` cuida de tiro hitscan, recuo, cadência, pente, recarga e troca; `EnemySystem` roda a IA, a dor, a morte e os drops; `HistorySystem` grava a posição dos inimigos no relógio da cena (`Scene::time`, que só anda com o jogo rodando); `DoorSystem` anima as portas; `PickupSystem` coleta itens.
 4. `RenderSystem` desenha o mundo (sprites giram em Y e mostram o quadro da folha) e por cima a arma na mão; `Hud` desenha barra, mira, borda de dano e mensagens.
-5. Se `GameEvents::exitRequested`, a `App` carrega o `next` do mapa (vida, munição e armas passam de fase, a chave zera) ou mostra a tela de fim. Vida 0 → tela "VOCE MORREU"; Enter recarrega a fase com o `PlayerLoadout` de entrada.
+5. Se `GameEvents::exitRequested`, a `App` carrega o `next` do mapa (vida, munição e armas passam de fase, a chave zera) ou mostra a tela de fim. Vida 0 → tela "VOCE MORREU"; Enter recarrega a fase com o `PlayerLoadout` de entrada. Nas telas de fim e de morte, M abre o menu de mapas; o botão MAPAS do menu de opções também (com a fase pausada e VOLTAR). Escolher um mapa começa um jogo novo nele, e a tela de fim recomeça dele.
+
+## Som
+
+Os sistemas não tocam som: pedem com `GameEvents::play(evento, nome)` (som do jogador) ou `playAt(evento, nome, x, z)` (inimigos e portas), e a `App` toca a lista a cada quadro com o `Audio`, logo depois dos sistemas e antes da troca de fase (que limpa os eventos). Assim a lógica continua sem SDL e um servidor poderia mandar os mesmos eventos. O `Audio` abre o aparelho em float estéreo, carrega os WAVs do `data/sounds.txt` com `SDL_LoadWAV` convertidos para mono na frequência do aparelho e mistura até 16 vozes no callback do SDL, com ganho por lado (pan de potência constante pelo vetor "direita" da câmera) e por distância. Sem aparelho, fica mudo. Lista de eventos e formato em [05](05-assets.md).
 
 ## Combate
 
@@ -66,4 +70,4 @@ C++14, SDL2 (sistema, via `make deps`), glad e stb_image (em `include/`/`src/`),
 
 ## Editor de mapas
 
-`wolf-editor` é um segundo executável (`src/editor/`, lista `EDITOR_FILES` no `Makefile`). Ele usa a mesma biblioteca de mapa (`src/map/`), `Window`, `TextureCatalog`, `Shader`, `Mesh` e `PixelText`, mas tem a sua própria entrada (`EditorInput`), sem ECS nem `Scene`. A edição fica em `EditorDocument`, sem SDL e testado por `tests/editor_test.cpp`. Detalhes em [04](04-editor.md).
+`wolf-editor` é um segundo executável (`src/editor/`, lista `EDITOR_FILES` no `Makefile`). Ele usa a mesma biblioteca de mapa (`src/map/`), `Window`, `TextureCatalog`, `Shader`, `Mesh` e `PixelText`, mas tem a sua própria entrada (`EditorInput`), sem ECS nem `Scene`. A edição fica em `EditorDocument`, sem SDL e testado por `tests/editor_test.cpp`, assim como a importação de texturas (`EditorFiles`: copiar a imagem e acrescentar a linha no `data/textures.txt`; o `TextureCatalog::add` carrega a textura nova sem reler o catálogo). Detalhes em [04](04-editor.md).

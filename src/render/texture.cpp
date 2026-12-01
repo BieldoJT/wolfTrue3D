@@ -86,6 +86,15 @@ bool TextureCatalog::load(const std::string& catalogPath)
 	return true;
 }
 
+bool TextureCatalog::add(int textureId, const std::string& path)
+{
+	std::unique_ptr<Texture> texture(new Texture());
+	if (!texture->loadFromFile(path))
+		return false;
+	this->textures[textureId] = std::move(texture);
+	return true;
+}
+
 std::set<int> TextureCatalog::ids() const
 {
 	std::set<int> result;

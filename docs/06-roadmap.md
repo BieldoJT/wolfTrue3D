@@ -7,7 +7,7 @@ Marque `[x]` ao concluir. Cada fase deve terminar jogável/testável. Não adian
 - [x] Janela SDL2 + contexto OpenGL
 - [x] Shaders, malha de cubo, texturas
 - [x] Câmera FPS com mouse look livre  (modo relativo nativo do SDL)
-- [x] Menu de opções (Ctrl): sensibilidade do mouse, resolução, modo de tela (janela, janela sem borda, tela cheia) e lado da arma (direita/esquerda), salvos em `settings.txt`
+- [x] Menu de opções (Ctrl): sensibilidade do mouse, volume, resolução, modo de tela (janela, janela sem borda, tela cheia) e lado da arma (direita/esquerda), salvos em `settings.txt`
 - [x] Mapa em grade carregado de arquivo + catálogo de texturas
 - [x] Colisão do jogador com paredes
 - [x] `make deps` e GLM vendido
@@ -62,12 +62,12 @@ Trocar o tiro "acerta onde a mira aponta" por um modelo de **bala com direção*
 - [x] Salvar/abrir, validar, desfazer
 - [x] Botão "Testar" no jogo
 
-## Fase 7 — Polimento e criação
+## Fase 7 — Polimento e criação (feito)
 
-- [ ] Menu de seleção de mapas
-- [ ] Sons básicos
-- [ ] Importar texturas próprias pelo editor
-- [ ] Documentação para criadores (como fazer seu mundo)
+- [x] Menu de seleção de mapas (`./wolf` sem argumento, botão MAPAS das opções e tecla M nas telas de fim e de morte)
+- [x] Sons básicos (catálogo `data/sounds.txt` por evento com sobrescrita por arma/inimigo/item, som posicional, volume nas opções)
+- [x] Importar texturas próprias pelo editor (IMPORTAR lista `images/`; arrastar copia e registra no `data/textures.txt`)
+- [x] Documentação para criadores (como fazer seu mundo): [08](08-criando-mundos.md) e o `README.md`
 
 ## Depois (backlog)
 

@@ -31,7 +31,9 @@ Input::Input()
 	  reload(false),
 	  weaponSlot(0),
 	  use(false),
-	  confirm(false)
+	  confirm(false),
+	  mapsKey(false),
+	  wheel(0)
 {}
 
 void Input::attachWindow(SDL_Window* window)
@@ -75,6 +77,8 @@ void Input::poll()
 	this->weaponSlot = 0;
 	this->use = false;
 	this->confirm = false;
+	this->mapsKey = false;
+	this->wheel = 0;
 
 	SDL_Event event;
 	while (SDL_PollEvent(&event))
@@ -101,6 +105,8 @@ void Input::poll()
 				this->weaponSlot = static_cast<int>(key - SDLK_0);
 			else if ((key == SDLK_RETURN || key == SDLK_KP_ENTER) && event.key.repeat == 0)
 				this->confirm = true;
+			else if (key == SDLK_m && event.key.repeat == 0)
+				this->mapsKey = true;
 			else if (key == SDLK_LEFT)
 				this->menuLeft = true;
 			else if (key == SDLK_RIGHT)
@@ -132,6 +138,8 @@ void Input::poll()
 		}
 		else if (event.type == SDL_MOUSEBUTTONUP && event.button.button == SDL_BUTTON_LEFT)
 			this->mouseDown = false;
+		else if (event.type == SDL_MOUSEWHEEL)
+			this->wheel += event.wheel.direction == SDL_MOUSEWHEEL_FLIPPED ? -event.wheel.y : event.wheel.y;
 	}
 
 	const Uint8* keys = SDL_GetKeyboardState(0);

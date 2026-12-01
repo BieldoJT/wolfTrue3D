@@ -11,12 +11,14 @@ MAP_FILES = map/map_data.cpp \
 	map/map_parser.cpp \
 	map/map_validator.cpp \
 	map/catalog.cpp \
-	map/map_writer.cpp
+	map/map_writer.cpp \
+	map/map_files.cpp
 MAP_SRC = $(addprefix $(SRC_DIR)/, $(MAP_FILES))
 SRC_FILES = main.cpp glad.c stb_image.cpp \
 	$(MAP_FILES) \
 	platform/window.cpp \
 	platform/input.cpp \
+	platform/audio.cpp \
 	render/shader.cpp \
 	render/mesh.cpp \
 	render/texture.cpp \
@@ -36,6 +38,7 @@ SRC_FILES = main.cpp glad.c stb_image.cpp \
 	ui/pixel_text.cpp \
 	ui/hud.cpp \
 	ui/options_menu.cpp \
+	ui/map_menu.cpp \
 	app/settings.cpp \
 	app/app.cpp
 SRC = $(addprefix $(SRC_DIR)/, $(SRC_FILES))
@@ -85,7 +88,7 @@ win: $(SRC) $(EDITOR_SRC)
 	$(WIN_CXX) $(CXXFLAGS) $(INCLUDES) -I$(WIN_SDL)/include/SDL2 $(EDITOR_SRC) -L$(WIN_SDL)/lib \
 		-lmingw32 -lSDL2main -lSDL2 -lopengl32 -static-libgcc -static-libstdc++ -mconsole -o $(EDITOR).exe
 	cp $(WIN_SDL)/bin/SDL2.dll .
-	@echo "✅ ${WIN_EXE} e $(EDITOR).exe compilados (copie os dois .exe, SDL2.dll, data/, maps/, shaders/ e images/ para o Windows)."
+	@echo "✅ ${WIN_EXE} e $(EDITOR).exe compilados (copie os dois .exe, SDL2.dll, data/, maps/, shaders/, images/ e sounds/ para o Windows)."
 
 $(NAME): $(SRC)
 	@if ! pkg-config --exists sdl2 >/dev/null 2>&1; then \
@@ -120,11 +123,12 @@ BALLISTICS_TEST = tests/ballistics_test
 $(BALLISTICS_TEST): tests/ballistics_test.cpp $(SRC_DIR)/game/ballistics.cpp include/game/ballistics.hpp
 	$(COMPILER) $(CXXFLAGS) -Wall -Wextra -Iinclude -Ithird_party/glm tests/ballistics_test.cpp $(SRC_DIR)/game/ballistics.cpp -o $(BALLISTICS_TEST)
 
-# Testes do documento do editor (pintar, objetos, desfazer, gravar), sem SDL/OpenGL.
+# Testes do documento do editor (pintar, objetos, desfazer, gravar) e da importação de texturas, sem SDL/OpenGL.
 EDITOR_TEST = tests/editor_test
+EDITOR_TEST_SRC = $(SRC_DIR)/editor/editor_document.cpp $(SRC_DIR)/editor/editor_files.cpp
 
-$(EDITOR_TEST): tests/editor_test.cpp $(SRC_DIR)/editor/editor_document.cpp include/editor/editor_document.hpp $(MAP_SRC)
-	$(COMPILER) $(CXXFLAGS) -Wall -Wextra -Iinclude tests/editor_test.cpp $(SRC_DIR)/editor/editor_document.cpp $(MAP_SRC) -o $(EDITOR_TEST)
+$(EDITOR_TEST): tests/editor_test.cpp $(EDITOR_TEST_SRC) include/editor/editor_document.hpp include/editor/editor_files.hpp $(MAP_SRC)
+	$(COMPILER) $(CXXFLAGS) -Wall -Wextra -Iinclude tests/editor_test.cpp $(EDITOR_TEST_SRC) $(MAP_SRC) -o $(EDITOR_TEST)
 
 test: $(MAPCHECK) $(BALLISTICS_TEST) $(EDITOR_TEST)
 	./$(BALLISTICS_TEST)

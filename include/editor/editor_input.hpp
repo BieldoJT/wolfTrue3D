@@ -4,6 +4,7 @@
 # include <SDL.h>
 
 # include <string>
+# include <vector>
 
 // Entrada do editor (o jogo usa a sua Input). Coordenadas do mouse já em pixels da área de desenho.
 class EditorInput
@@ -26,6 +27,7 @@ class EditorInput
 		bool spaceDown;
 		SDL_Keycode key;	// tecla apertada neste quadro (0 = nenhuma; repete segurando)
 		std::string text;	// texto digitado neste quadro (SDL_TEXTINPUT)
+		std::vector<std::string> dropped;	// arquivos soltos na janela neste quadro (SDL_DROPFILE)
 
 		EditorInput();
 		// Espera até a próxima entrada (ou timeoutMs) e lê tudo; devolve false se nada aconteceu.

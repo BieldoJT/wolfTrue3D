@@ -19,6 +19,7 @@ struct Settings
 	DisplayMode mode;
 	float mouseSensitivity;
 	WeaponHand weaponHand;
+	int volume;		// volume geral do som, 0-100 (0 = mudo)
 
 	Settings();
 };

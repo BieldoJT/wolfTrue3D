@@ -50,6 +50,7 @@ void InteractionSystem::update(Scene& scene, const Input& input)
 		if (isMapExitCell(cell))
 		{
 			scene.events().exitRequested = true;
+			scene.events().play("saida");
 			return;
 		}
 		if (isMapDoorCell(cell))
@@ -63,10 +64,12 @@ void InteractionSystem::update(Scene& scene, const Input& input)
 				if (!stats || !stats->hasKey)
 				{
 					scene.events().show("PORTA TRANCADA: PRECISA DA CHAVE");
+					scene.events().playAt("porta_trancada", "", door.closedPosition.x, door.closedPosition.z);
 					return;
 				}
 				door.locked = false;
 				scene.events().show("PORTA DESTRANCADA");
+				scene.events().playAt("porta_destranca", "", door.closedPosition.x, door.closedPosition.z);
 			}
 			if (door.state == Door::Closed || door.state == Door::Closing)
 				door.state = Door::Opening;

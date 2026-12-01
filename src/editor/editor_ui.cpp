@@ -159,7 +159,11 @@ bool EditorUi::button(const UiRect& area, const std::string& label, bool active,
 
 void EditorUi::texture(int textureId, int frame, int frames, const UiRect& area)
 {
-	Texture* texture = this->textures.find(textureId);
+	this->texture(this->textures.find(textureId), frame, frames, area);
+}
+
+void EditorUi::texture(const Texture* texture, int frame, int frames, const UiRect& area)
+{
 	UiRect r = area;
 	if (!texture || !this->visible(r))
 		return;

@@ -1,7 +1,9 @@
 // mapcheck: valida mapas sem abrir o jogo. Usa só a biblioteca de formato (src/map/),
 // a mesma que o jogo e o futuro editor usam.
 //
-//   ./mapcheck [--catalog data/textures.txt] [--items data/items.txt] [--enemies data/enemies.txt] [--weapons data/weapons.txt] mapa.txt [mais mapas...]
+//   ./mapcheck [--catalog data/textures.txt] [--items data/items.txt] [--enemies data/enemies.txt] [--weapons data/weapons.txt] [--sounds data/sounds.txt] mapa.txt [mais mapas...]
+//
+// --sounds confere o catálogo de sons (eventos, nomes de armas/inimigos/itens dos catálogos passados e arquivos).
 //
 // --migrar [--saida pasta]: grava cada mapa sem erro no formato v1 (no lugar, ou na pasta indicada).
 // Precisa de --items e --enemies para trocar as letras dos mapas v0 pelos nomes. Mapa com erro não é gravado.
@@ -27,10 +29,11 @@ int main(int argc, char** argv)
 	std::string itemsPath;
 	std::string enemiesPath;
 	std::string weaponsPath;
+	std::string soundsPath;
 	std::string outputDir;
 	bool migrate = false;
 	std::vector<std::string> maps;
-	const char* usage = "uso: mapcheck [--catalog data/textures.txt] [--items data/items.txt] [--enemies data/enemies.txt] [--weapons data/weapons.txt] [--migrar [--saida pasta]] mapa.txt [...]";
+	const char* usage = "uso: mapcheck [--catalog data/textures.txt] [--items data/items.txt] [--enemies data/enemies.txt] [--weapons data/weapons.txt] [--sounds data/sounds.txt] [--migrar [--saida pasta]] mapa.txt [...]";
 	for (int i = 1; i < argc; ++i)
 	{
 		std::string arg = argv[i];
@@ -42,6 +45,8 @@ int main(int argc, char** argv)
 			enemiesPath = argv[++i];
 		else if (arg == "--weapons" && i + 1 < argc)
 			weaponsPath = argv[++i];
+		else if (arg == "--sounds" && i + 1 < argc)
+			soundsPath = argv[++i];
 		else if (arg == "--migrar")
 			migrate = true;
 		else if (arg == "--saida" && i + 1 < argc)
@@ -110,6 +115,17 @@ int main(int argc, char** argv)
 		std::vector<MapMessage> messages;
 		bool ok = readWeaponCatalog(weaponsPath, weapons, messages);
 		printMapMessages(std::cout, weaponsPath, messages);
+		if (!ok)
+			return 1;
+	}
+
+	if (!soundsPath.empty())
+	{
+		std::map<std::string, std::string> sounds;
+		std::vector<MapMessage> messages;
+		bool ok = readSoundCatalog(soundsPath, sounds, messages, hasItems ? &items : 0, hasEnemies ? &enemies : 0,
+			hasWeapons ? &weapons : 0);
+		printMapMessages(std::cout, soundsPath, messages);
 		if (!ok)
 			return 1;
 	}

@@ -13,6 +13,7 @@ const float OptionsMenu::MAX_SENSITIVITY = 0.30f;
 namespace
 {
 	const float KEY_STEP = 0.005f;
+	const int VOLUME_STEP = 5;
 
 	struct Box
 	{
@@ -29,13 +30,14 @@ namespace
 	{
 		int s;
 		Box panel;
-		int rowY[5];
+		int rowY[6];
 		int labelX;
 		int valueX;
 		int valueW;
 		Box track;
+		Box volumeTrack;
 		Box resLeft, resRight, modeLeft, modeRight, handLeft, handRight;
-		Box applyButton, backButton;
+		Box applyButton, mapsButton, backButton;
 		int statusY, hintY;
 	};
 
@@ -45,40 +47,45 @@ namespace
 		l.s = std::max(1, std::min(h / 200, w / 245));
 		int s = l.s;
 		l.panel.w = 224 * s;
-		l.panel.h = 148 * s;
+		l.panel.h = 164 * s;
 		l.panel.x = (w - l.panel.w) / 2;
 		l.panel.y = (h - l.panel.h) / 2;
-		for (int i = 0; i < 4; ++i)
+		for (int i = 0; i < 5; ++i)
 			l.rowY[i] = l.panel.y + 30 * s + i * 16 * s;
-		l.rowY[4] = l.panel.y + 100 * s;
+		l.rowY[5] = l.panel.y + 116 * s;
 		l.labelX = l.panel.x + 8 * s;
 		l.valueX = l.panel.x + 92 * s;
 		l.valueW = 124 * s;
 
 		Box track = {l.valueX, l.rowY[0] + 2 * s, 70 * s, 3 * s};
 		l.track = track;
-		Box resLeft = {l.valueX - 2 * s, l.rowY[1] - 2 * s, 9 * s, 11 * s};
-		Box resRight = {l.valueX + l.valueW - 7 * s, l.rowY[1] - 2 * s, 9 * s, 11 * s};
+		l.volumeTrack = track;
+		l.volumeTrack.y = l.rowY[1] + 2 * s;
+		Box resLeft = {l.valueX - 2 * s, l.rowY[2] - 2 * s, 9 * s, 11 * s};
+		Box resRight = {l.valueX + l.valueW - 7 * s, l.rowY[2] - 2 * s, 9 * s, 11 * s};
 		l.resLeft = resLeft;
 		l.resRight = resRight;
 		l.modeLeft = resLeft;
-		l.modeLeft.y = l.rowY[2] - 2 * s;
+		l.modeLeft.y = l.rowY[3] - 2 * s;
 		l.modeRight = resRight;
-		l.modeRight.y = l.rowY[2] - 2 * s;
+		l.modeRight.y = l.rowY[3] - 2 * s;
 		l.handLeft = resLeft;
-		l.handLeft.y = l.rowY[3] - 2 * s;
+		l.handLeft.y = l.rowY[4] - 2 * s;
 		l.handRight = resRight;
-		l.handRight.y = l.rowY[3] - 2 * s;
+		l.handRight.y = l.rowY[4] - 2 * s;
 
 		int applyW = PixelText::textWidth("APLICAR", s) + 10 * s;
+		int mapsW = PixelText::textWidth("MAPAS", s) + 10 * s;
 		int backW = PixelText::textWidth("VOLTAR", s) + 10 * s;
-		int gap = 12 * s;
-		int startX = l.panel.x + (l.panel.w - applyW - gap - backW) / 2;
-		Box applyButton = {startX, l.rowY[4], applyW, 13 * s};
-		Box backButton = {startX + applyW + gap, l.rowY[4], backW, 13 * s};
+		int gap = 10 * s;
+		int startX = l.panel.x + (l.panel.w - applyW - mapsW - backW - 2 * gap) / 2;
+		Box applyButton = {startX, l.rowY[5], applyW, 13 * s};
+		Box mapsButton = {startX + applyW + gap, l.rowY[5], mapsW, 13 * s};
+		Box backButton = {mapsButton.x + mapsW + gap, l.rowY[5], backW, 13 * s};
 		l.applyButton = applyButton;
+		l.mapsButton = mapsButton;
 		l.backButton = backButton;
-		l.statusY = l.rowY[4] + 19 * s;
+		l.statusY = l.rowY[5] + 19 * s;
 		l.hintY = l.statusY + 12 * s;
 		return l;
 	}
@@ -109,7 +116,7 @@ namespace
 }
 
 OptionsMenu::OptionsMenu()
-	: selectedRow(RowSensitivity), selectedButton(0), dragging(false),
+	: selectedRow(RowSensitivity), selectedButton(0), dragging(-1),
 	  resolutionIndex(0), pendingMode(DisplayWindowed)
 {}
 
@@ -122,7 +129,7 @@ void OptionsMenu::open(const Window& window, const Settings& settings)
 		std::find(this->resolutions.begin(), this->resolutions.end(), settings.resolution) - this->resolutions.begin());
 	this->pendingMode = settings.mode;
 	this->status.clear();
-	this->dragging = false;
+	this->dragging = -1;
 	this->selectedRow = RowSensitivity;
 	this->selectedButton = 0;
 }
@@ -162,7 +169,7 @@ OptionsMenu::Action OptionsMenu::update(const Input& input, Window& window, Sett
 {
 	if (input.mouseCaptured)
 	{
-		this->dragging = false;
+		this->dragging = -1;
 		return None;
 	}
 
@@ -172,6 +179,7 @@ OptionsMenu::Action OptionsMenu::update(const Input& input, Window& window, Sett
 	int my = input.mouseY * window.height() / std::max(1, window.windowHeight());
 	Action action = None;
 	float before = settings.mouseSensitivity;
+	int volumeBefore = settings.volume;
 	WeaponHand handBefore = settings.weaponHand;
 
 	// Teclado
@@ -184,6 +192,8 @@ OptionsMenu::Action OptionsMenu::update(const Input& input, Window& window, Sett
 	{
 		if (this->selectedRow == RowSensitivity)
 			settings.mouseSensitivity += step * KEY_STEP;
+		else if (this->selectedRow == RowVolume)
+			settings.volume = std::max(0, std::min(100, settings.volume + step * VOLUME_STEP));
 		else if (this->selectedRow == RowResolution)
 			this->changeResolution(step);
 		else if (this->selectedRow == RowMode)
@@ -191,34 +201,44 @@ OptionsMenu::Action OptionsMenu::update(const Input& input, Window& window, Sett
 		else if (this->selectedRow == RowHand)
 			settings.weaponHand = settings.weaponHand == HandLeft ? HandRight : HandLeft;
 		else
-			this->selectedButton = step > 0 ? 1 : 0;
+			this->selectedButton = std::max(0, std::min(2, this->selectedButton + step));
 	}
 	if (input.confirm)
 	{
-		if (this->selectedRow == RowButtons && this->selectedButton == 1)
+		if (this->selectedRow == RowButtons && this->selectedButton == 2)
 			return Close;
+		if (this->selectedRow == RowButtons && this->selectedButton == 1)
+			return Maps;
 		if (this->apply(window, settings))
 			action = Save;
 	}
 
-	// Mouse: slider de sensibilidade
+	// Mouse: sliders de sensibilidade e volume
 	int slop = l.track.h * 3;
 	bool overTrack = mx >= l.track.x - slop && mx <= l.track.x + l.track.w + slop
 		&& my >= l.track.y - slop && my <= l.track.y + l.track.h + slop;
+	bool overVolume = mx >= l.volumeTrack.x - slop && mx <= l.volumeTrack.x + l.volumeTrack.w + slop
+		&& my >= l.volumeTrack.y - slop && my <= l.volumeTrack.y + l.volumeTrack.h + slop;
 	if (!input.mouseDown)
-		this->dragging = false;
+		this->dragging = -1;
 	else if (input.mouseClicked && overTrack)
-		this->dragging = true;
-	if (this->dragging)
+		this->dragging = RowSensitivity;
+	else if (input.mouseClicked && overVolume)
+		this->dragging = RowVolume;
+	if (this->dragging >= 0)
 	{
-		this->selectedRow = RowSensitivity;
-		float t = static_cast<float>(mx - l.track.x) / static_cast<float>(l.track.w);
+		this->selectedRow = this->dragging;
+		const Box& track = this->dragging == RowVolume ? l.volumeTrack : l.track;
+		float t = static_cast<float>(mx - track.x) / static_cast<float>(track.w);
 		t = std::max(0.0f, std::min(1.0f, t));
-		settings.mouseSensitivity = MIN_SENSITIVITY + t * (MAX_SENSITIVITY - MIN_SENSITIVITY);
+		if (this->dragging == RowVolume)
+			settings.volume = static_cast<int>(t * 100.0f + 0.5f);
+		else
+			settings.mouseSensitivity = MIN_SENSITIVITY + t * (MAX_SENSITIVITY - MIN_SENSITIVITY);
 	}
 
 	// Mouse: setas e botões
-	if (input.mouseClicked && !this->dragging)
+	if (input.mouseClicked && this->dragging < 0)
 	{
 		if (l.resLeft.contains(mx, my) || l.resRight.contains(mx, my))
 		{
@@ -242,12 +262,14 @@ OptionsMenu::Action OptionsMenu::update(const Input& input, Window& window, Sett
 			if (this->apply(window, settings))
 				action = Save;
 		}
+		else if (l.mapsButton.contains(mx, my))
+			return Maps;
 		else if (l.backButton.contains(mx, my))
 			return Close;
 	}
 
 	settings.mouseSensitivity = clampSensitivity(settings.mouseSensitivity);
-	if (action == None && settings.mouseSensitivity != before && !this->dragging)
+	if (action == None && (settings.mouseSensitivity != before || settings.volume != volumeBefore) && this->dragging < 0)
 		action = Save;
 	if (settings.weaponHand != handBefore)
 		action = Save;
@@ -276,8 +298,8 @@ void OptionsMenu::draw(Window& window, const Settings& settings)
 		box(sel, 0.13f, 0.14f, 0.20f, h);
 	}
 
-	const char* labels[4] = {"SENSIBILIDADE", "RESOLUCAO", "MODO", "ARMA"};
-	for (int i = 0; i < 4; ++i)
+	const char* labels[5] = {"SENSIBILIDADE", "VOLUME", "RESOLUCAO", "MODO", "ARMA"};
+	for (int i = 0; i < 5; ++i)
 		PixelText::text(labels[i], l.labelX, l.rowY[i], s, 0.8f, 0.8f, 0.85f, h);
 
 	// Sensibilidade
@@ -290,6 +312,18 @@ void OptionsMenu::draw(Window& window, const Settings& settings)
 	std::snprintf(buf, sizeof(buf), "%.3f", settings.mouseSensitivity);
 	PixelText::text(buf, l.track.x + l.track.w + 8 * s, l.rowY[0], s, 1.0f, 1.0f, 1.0f, h);
 
+	// Volume
+	box(l.volumeTrack, 0.3f, 0.3f, 0.35f, h);
+	int volumeFill = settings.volume * l.volumeTrack.w / 100;
+	PixelText::rect(l.volumeTrack.x, l.volumeTrack.y, volumeFill, l.volumeTrack.h, 0.9f, 0.6f, 0.1f, h);
+	PixelText::rect(l.volumeTrack.x + volumeFill - s, l.volumeTrack.y - 2 * s, 2 * s, l.volumeTrack.h + 4 * s,
+		1.0f, 1.0f, 1.0f, h);
+	if (settings.volume == 0)
+		std::snprintf(buf, sizeof(buf), "MUDO");
+	else
+		std::snprintf(buf, sizeof(buf), "%d%%", settings.volume);
+	PixelText::text(buf, l.volumeTrack.x + l.volumeTrack.w + 8 * s, l.rowY[1], s, 1.0f, 1.0f, 1.0f, h);
+
 	// Resolução
 	bool borderless = this->pendingMode == DisplayBorderless;
 	Resolution res = this->resolutions.empty() ? settings.resolution
@@ -301,38 +335,41 @@ void OptionsMenu::draw(Window& window, const Settings& settings)
 	float rr = borderless ? 0.45f : (resPending ? hi[0] : 1.0f);
 	float rg = borderless ? 0.45f : (resPending ? hi[1] : 1.0f);
 	float rb = borderless ? 0.5f : (resPending ? hi[2] : 1.0f);
-	centeredIn(buf, l.valueX, l.valueW, l.rowY[1], s, rr, rg, rb, h);
+	centeredIn(buf, l.valueX, l.valueW, l.rowY[2], s, rr, rg, rb, h);
 	if (!borderless)
 	{
-		PixelText::text("<", l.resLeft.x + 2 * s, l.rowY[1], s, 1.0f, 1.0f, 1.0f, h);
-		PixelText::text(">", l.resRight.x + 2 * s, l.rowY[1], s, 1.0f, 1.0f, 1.0f, h);
+		PixelText::text("<", l.resLeft.x + 2 * s, l.rowY[2], s, 1.0f, 1.0f, 1.0f, h);
+		PixelText::text(">", l.resRight.x + 2 * s, l.rowY[2], s, 1.0f, 1.0f, 1.0f, h);
 	}
 
 	// Modo
 	bool modePending = this->pendingMode != settings.mode;
-	centeredIn(modeLabel(this->pendingMode), l.valueX, l.valueW, l.rowY[2], s,
+	centeredIn(modeLabel(this->pendingMode), l.valueX, l.valueW, l.rowY[3], s,
 		modePending ? hi[0] : 1.0f, modePending ? hi[1] : 1.0f, modePending ? hi[2] : 1.0f, h);
-	PixelText::text("<", l.modeLeft.x + 2 * s, l.rowY[2], s, 1.0f, 1.0f, 1.0f, h);
-	PixelText::text(">", l.modeRight.x + 2 * s, l.rowY[2], s, 1.0f, 1.0f, 1.0f, h);
+	PixelText::text("<", l.modeLeft.x + 2 * s, l.rowY[3], s, 1.0f, 1.0f, 1.0f, h);
+	PixelText::text(">", l.modeRight.x + 2 * s, l.rowY[3], s, 1.0f, 1.0f, 1.0f, h);
 
 	// Lado da arma (vale na hora)
-	centeredIn(settings.weaponHand == HandLeft ? "ESQUERDA" : "DIREITA", l.valueX, l.valueW, l.rowY[3], s,
+	centeredIn(settings.weaponHand == HandLeft ? "ESQUERDA" : "DIREITA", l.valueX, l.valueW, l.rowY[4], s,
 		1.0f, 1.0f, 1.0f, h);
-	PixelText::text("<", l.handLeft.x + 2 * s, l.rowY[3], s, 1.0f, 1.0f, 1.0f, h);
-	PixelText::text(">", l.handRight.x + 2 * s, l.rowY[3], s, 1.0f, 1.0f, 1.0f, h);
+	PixelText::text("<", l.handLeft.x + 2 * s, l.rowY[4], s, 1.0f, 1.0f, 1.0f, h);
+	PixelText::text(">", l.handRight.x + 2 * s, l.rowY[4], s, 1.0f, 1.0f, 1.0f, h);
 
 	// Botões
 	bool onButtons = this->selectedRow == RowButtons;
 	bool pending = resPending || modePending;
 	box(l.applyButton, pending ? 0.55f : 0.25f, pending ? 0.4f : 0.27f, pending ? 0.08f : 0.32f, h);
+	box(l.mapsButton, 0.25f, 0.27f, 0.32f, h);
 	box(l.backButton, 0.25f, 0.27f, 0.32f, h);
 	if (onButtons)
 	{
-		const Box& b = this->selectedButton == 0 ? l.applyButton : l.backButton;
+		const Box& b = this->selectedButton == 0 ? l.applyButton
+			: (this->selectedButton == 1 ? l.mapsButton : l.backButton);
 		Box line = {b.x, b.y + b.h - s, b.w, s};
 		box(line, 1.0f, 1.0f, 1.0f, h);
 	}
 	centeredIn("APLICAR", l.applyButton.x, l.applyButton.w, l.applyButton.y + 3 * s, s, 1.0f, 1.0f, 1.0f, h);
+	centeredIn("MAPAS", l.mapsButton.x, l.mapsButton.w, l.mapsButton.y + 3 * s, s, 1.0f, 1.0f, 1.0f, h);
 	centeredIn("VOLTAR", l.backButton.x, l.backButton.w, l.backButton.y + 3 * s, s, 1.0f, 1.0f, 1.0f, h);
 
 	if (!this->status.empty())

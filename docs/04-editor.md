@@ -23,7 +23,7 @@ Assim existe uma fonte só da verdade do formato. A interface é desenhada com `
 
 | Área | O que tem |
 |---|---|
-| Barra de cima | NOVO, ABRIR, SALVAR, SALVAR COMO, DESFAZER, REFAZER, TESTAR, e o nome do arquivo (`*` = não salvo) |
+| Barra de cima | NOVO, ABRIR, SALVAR, SALVAR COMO, DESFAZER, REFAZER, TESTAR, IMPORTAR, e o nome do arquivo (`*` = não salvo) |
 | Esquerda | Ferramentas e paleta: VAZIO, PAREDE `#`, paredes `1`-`9` (com a textura do mapa), SPAWN, PORTA, PORTA TRANCADA, SAÍDA, e os inimigos e itens dos catálogos (pelo nome, com miniatura) |
 | Centro | A grade, com texturas e objetos. A letra no canto marca spawn (P), porta (D), porta trancada (L) e saída (X); a barra laranja na borda mostra a direção (`dir`) |
 | Direita | Propriedades do mapa: NOME, PRÓXIMO (mapas de `maps/` ou fim do jogo), LARGURA e ALTURA, as texturas (parede escolhida na paleta, chão, teto, porta, trancada, saída) e a DIREÇÃO dos objetos novos |
@@ -43,6 +43,7 @@ Assim existe uma fonte só da verdade do formato. A interface é desenhada com `
 | Novo / abrir / salvar / salvar como | **Ctrl+N** / **Ctrl+O** / **Ctrl+S** / **Ctrl+Shift+S** |
 | Desfazer / refazer | **Ctrl+Z** / **Ctrl+Y** (até 100 passos; um traço do mouse conta como um passo) |
 | Testar no jogo | **F5** |
+| Importar textura | **Ctrl+I**, ou arrastar uma imagem para a janela |
 | Fechar diálogo ou sair | **Esc** |
 
 ## Regras de edição
@@ -65,6 +66,24 @@ Assim existe uma fonte só da verdade do formato. A interface é desenhada com `
 - **SALVAR COMO** pede o nome (letras, números, `-` e `_`) e grava em `maps/<nome>.txt`. Se o arquivo já existir, pede confirmação.
 - **Alterações não salvas:** NOVO, ABRIR e sair perguntam "descartar alterações?".
 
+## Importar texturas
+
+Uma textura própria entra no catálogo sem editar arquivos à mão:
+
+- **IMPORTAR** (Ctrl+I) lista as imagens de `images/` (PNG, JPG, BMP ou TGA) que ainda não estão em `data/textures.txt`, com miniatura e tamanho. Um clique registra a imagem.
+- **Arrastar** uma imagem de outra pasta para a janela do editor copia o arquivo para `images/` e registra.
+  - O nome é limpo: minúsculas, sem acento, espaço vira `_`.
+  - Se já existe um arquivo diferente com o mesmo nome, ganha `-2`, `-3`...; se é a mesma imagem, ela é reaproveitada.
+  - No WSL, arrastar do Explorer do Windows pode não chegar à janela; nesse caso copie para `images/` e use IMPORTAR.
+- **Ao registrar**, o editor:
+  - usa o próximo id (o maior + 1; ids nunca são reaproveitados);
+  - acrescenta a linha `id images/arquivo` no fim do `data/textures.txt`, sem mexer no resto;
+  - se a paleta está numa parede (`#` ou `1`-`9`), aplica a textura nova nela (Ctrl+Z desfaz).
+- **Avisos** (a importação acontece mesmo assim): imagem que não é quadrada, ou com lado fora de potência de 2 (paredes pedem 64×64 ou 128×128, ver [05](05-assets.md)), e nome com espaço.
+- Uma imagem que não abre não entra no catálogo.
+- O jogo carrega o catálogo ao abrir, então TESTAR já vê a textura nova.
+- Lembre de anotar a origem da imagem em `images/CREDITS.md`.
+
 ## Testar
 
 **TESTAR** (F5) só roda sem erros de validação. Nesse caso, o editor:
@@ -82,13 +101,13 @@ O arquivo de teste está no `.gitignore`.
 | `editor_main.cpp` | `main` do `wolf-editor` |
 | `editor_app` | Laço, painéis, ferramentas, diálogos e validação. Redesenha só quando há entrada |
 | `editor_document` | Edição sobre `MapData` (célula, objeto, retângulo, balde, tamanho, girar) e desfazer/refazer por fotos. Sem SDL; testado por `tests/editor_test.cpp` no `make test` |
-| `editor_input` | Mouse (três botões e roda), teclas com Ctrl e Shift, e texto digitado (`SDL_TEXTINPUT`) |
+| `editor_input` | Mouse (três botões e roda), teclas com Ctrl e Shift, texto digitado (`SDL_TEXTINPUT`) e arquivos soltos na janela (`SDL_DROPFILE`) |
 | `editor_ui` | Widgets de modo imediato (botão, texto, recorte, miniatura de textura com o shader do jogo) |
-| `editor_files` | Lista os mapas da pasta (`dirent.h`) e monta e roda o comando do jogo |
+| `editor_files` | Valida o nome do "salvar como", monta e roda o comando do jogo, e a parte de importar sem SDL (listar imagens, próximo id, acrescentar no catálogo, copiar com nome limpo; testada no `make test`). Listar os mapas fica em `map/map_files`, compartilhado com o menu de mapas do jogo |
 
 A validação roda sobre o texto que seria gravado (`writeMap` → `parseMap` → `validateMap`). Assim as linhas das mensagens batem com o arquivo e com os objetos destacados.
 
 ## Fora do escopo do editor v1
 
 - Visualização 3D, edição de modelos, scripts e gatilhos, multicamadas.
-- Importar texturas: isso é da Fase 7. Por enquanto, uma textura nova entra por `data/textures.txt`.
+- Importar sons e sprites de inimigos/itens pelo editor (sons entram pelo `data/sounds.txt`; sprites, pelo catálogo, ver [05](05-assets.md)).
