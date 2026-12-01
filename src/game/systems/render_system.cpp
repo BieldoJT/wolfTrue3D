@@ -1,4 +1,5 @@
 #include "game/systems/render_system.hpp"
+#include "game/sprite_direction.hpp"
 #include "game/scene.hpp"
 #include "platform/window.hpp"
 #include "render/shader.hpp"
@@ -42,12 +43,16 @@ namespace
 		return t * t * (3.0f - 2.0f * t);
 	}
 
-	void setFrame(Shader& shader, int frame, int frameCount)
+	void setFrame(Shader& shader, int frame, int frameCount, int row = 0, int rows = 1)
 	{
 		if (frameCount < 1)
 			frameCount = 1;
+		if (rows < 1)
+			rows = 1;
 		float w = 1.0f / static_cast<float>(frameCount);
-		shader.setVec4("uvRect", static_cast<float>(frame) * w, 0.0f, w, 1.0f);
+		float h = 1.0f / static_cast<float>(rows);
+		// O stb vira a imagem: a linha 0 (em cima no arquivo) fica no alto da textura.
+		shader.setVec4("uvRect", static_cast<float>(frame) * w, static_cast<float>(rows - 1 - row) * h, w, h);
 	}
 }
 
@@ -125,7 +130,25 @@ void RenderSystem::draw(Scene& scene, Window& window, Shader& shader, TextureCat
 		}
 		model = glm::scale(model, transform->scale);
 		shader.setMat4("model", model);
-		setFrame(shader, renderer.frame, renderer.frameCount);
+		int rows = renderer.rows > 1 ? renderer.rows : 1;
+		int columns = renderer.frameCount;
+		if (columns <= 0)
+		{
+			// Quadros quadrados: colunas = largura / (altura / linhas).
+			int side = texture->height() / rows;
+			columns = side > 0 ? texture->width() / side : 1;
+		}
+		int frame = renderer.frame;
+		if (frame >= columns)
+		{
+			if (this->warnedSheets.insert(renderer.textureId).second)
+				std::cerr << "Textura id " << renderer.textureId << ": folha com " << columns
+					<< " quadros, mas o catálogo pede o quadro " << frame << " (veja docs/05-assets.md)" << std::endl;
+			frame = columns > 0 ? columns - 1 : 0;
+		}
+		int row = spriteDirection(renderer.facing, transform->position.x, transform->position.z,
+			position.x, position.z, rows);
+		setFrame(shader, frame, columns, row, rows);
 		shader.setBool("clampToRect", renderer.billboard || renderer.frameCount > 1);
 		texture->bind();
 		renderer.mesh->draw();

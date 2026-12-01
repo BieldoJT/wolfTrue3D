@@ -157,12 +157,12 @@ bool EditorUi::button(const UiRect& area, const std::string& label, bool active,
 	return on && this->clicked(area);
 }
 
-void EditorUi::texture(int textureId, int frame, int frames, const UiRect& area)
+void EditorUi::texture(int textureId, int frame, int frames, const UiRect& area, int row, int rows)
 {
-	this->texture(this->textures.find(textureId), frame, frames, area);
+	this->texture(this->textures.find(textureId), frame, frames, area, row, rows);
 }
 
-void EditorUi::texture(const Texture* texture, int frame, int frames, const UiRect& area)
+void EditorUi::texture(const Texture* texture, int frame, int frames, const UiRect& area, int row, int rows)
 {
 	UiRect r = area;
 	if (!texture || !this->visible(r))
@@ -178,11 +178,20 @@ void EditorUi::texture(const Texture* texture, int frame, int frames, const UiRe
 	glm::mat4 model = glm::translate(glm::mat4(1.0f), glm::vec3(cx, cy, 0.0f));
 	model = glm::scale(model, glm::vec3(static_cast<float>(area.w), static_cast<float>(area.h), 1.0f));
 	this->shader.setMat4("model", model);
+	if (rows < 1)
+		rows = 1;
 	if (frames < 1)
-		frames = 1;
+	{
+		int side = texture->height() / rows;
+		frames = side > 0 ? texture->width() / side : 1;
+		if (frames < 1)
+			frames = 1;
+	}
 	float fw = 1.0f / static_cast<float>(frames);
-	this->shader.setVec4("uvRect", static_cast<float>(frame) * fw, 0.0f, fw, 1.0f);
-	this->shader.setBool("clampToRect", frames > 1);
+	float fh = 1.0f / static_cast<float>(rows);
+	// O stb vira a imagem: a linha 0 (em cima no arquivo) fica no alto da textura.
+	this->shader.setVec4("uvRect", static_cast<float>(frame) * fw, static_cast<float>(rows - 1 - row) * fh, fw, fh);
+	this->shader.setBool("clampToRect", frames > 1 || rows > 1);
 	texture->bind();
 	this->quad.draw();
 }

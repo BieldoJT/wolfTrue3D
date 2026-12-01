@@ -11,4 +11,5 @@ settings.txt
 wolf-editor
 wolf-editor.exe
 tests/editor_test
+tests/sprite_test
 .editor-teste.txt

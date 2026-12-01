@@ -194,6 +194,26 @@ namespace
 	};
 }
 
+const float Enemy::DEATH_FPS = 10.0f;
+const float Enemy::CORPSE_FPS = 8.0f;
+
+namespace
+{
+	// Coluna da folha "timer" segundos depois da morte: os quadros de morte uma vez, depois o corpo em laço.
+	int deathFrame(const EnemyDef& def, float timer)
+	{
+		int death = def.deathFrames > 0 ? def.deathFrames : 1;
+		int step = static_cast<int>(timer * Enemy::DEATH_FPS);
+		if (step < death)
+			return Enemy::FrameDead + step;
+		if (def.corpseFrames <= 0)
+			return Enemy::FrameDead + death - 1;
+		float corpseTime = timer - static_cast<float>(death) / Enemy::DEATH_FPS;
+		int loop = static_cast<int>(corpseTime * Enemy::CORPSE_FPS) % def.corpseFrames;
+		return Enemy::FrameDead + death + loop;
+	}
+}
+
 void EnemySystem::update(Scene& scene, float dt, const std::map<char, ItemDef>& items)
 {
 	for (std::size_t i = 0; i < scene.healths.size(); ++i)
@@ -219,14 +239,17 @@ void EnemySystem::update(Scene& scene, float dt, const std::map<char, ItemDef>& 
 		if (!t || !health || !renderer)
 			continue;
 
+		renderer->facing = enemy.facing;	// a câmera escolhe a vista (8 direções) por ele
 		if (enemy.state == Enemy::Dead)
 		{
-			renderer->frame = Enemy::FrameDead;
+			enemy.timer += dt;
+			renderer->frame = deathFrame(enemy.def, enemy.timer);
 			continue;
 		}
 		if (health->hp <= 0)
 		{
 			enemy.state = Enemy::Dead;
+			enemy.timer = 0.0f;
 			renderer->frame = Enemy::FrameDead;
 			scene.colliders.remove(id);
 			scene.events().playAt("inimigo_morte", enemy.def.name, t->position.x, t->position.z);

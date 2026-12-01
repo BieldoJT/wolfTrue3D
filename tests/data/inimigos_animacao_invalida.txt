@@ -1,0 +1,3 @@
+// Linha de animação mal formada: erro
+G soldado 10 30 1.6 4 9 0.8 8 10 0.6 A
+animacao soldado 8 6

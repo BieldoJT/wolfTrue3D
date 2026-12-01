@@ -15,7 +15,7 @@ class RenderSystem
 {
 	private:
 		int missingTextureId;
-		std::set<int> warnedSheets;	// texturas de arma fora do formato, já avisadas
+		std::set<int> warnedSheets;	// folhas de arma ou de inimigo fora do formato, já avisadas
 
 		void drawViewModel(Scene& scene, Window& window, Shader& shader, TextureCatalog& textures,
 			const std::map<int, WeaponDef>& weapons, bool leftHanded);

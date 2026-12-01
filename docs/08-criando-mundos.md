@@ -91,7 +91,7 @@ Os catálogos em `data/` são arquivos de texto, uma linha por coisa. Linhas com
 
 | Quero... | Faço | Detalhes |
 |---|---|---|
-| Um inimigo novo | Folha de 8 quadros 512×64 (há um molde em `images/modelo_inimigo.png`), importe a imagem e acrescente uma linha em `data/enemies.txt` | [05 — Como criar um inimigo novo](05-assets.md#como-criar-um-inimigo-novo) |
+| Um inimigo novo | Folha de quadros quadrados: colunas de pose, morte e corpo, e 8 linhas de direção (ou só a de frente). Há um molde em `images/modelo_inimigo.png`. Importe a imagem e acrescente em `data/enemies.txt` a linha do inimigo e a `animacao` | [05 — Como criar um inimigo novo](05-assets.md#como-criar-um-inimigo-novo) |
 | Um item novo | Sprite com fundo transparente, importe e acrescente uma linha em `data/items.txt` (efeito `ammo`, `health`, `key` ou `weapon`) | [05 — Catálogo de itens](05-assets.md#catálogo-de-itens-existente) |
 | Uma arma nova | Folha de quadros em 3/4 e uma linha em `data/weapons.txt` (dano, cadência, pente, recarga, dispersão, recuo) | [05 — Catálogo de armas](05-assets.md#catálogo-de-armas-existente) |
 | Trocar um som | Ponha o WAV em `sounds/` e troque o arquivo da linha do evento em `data/sounds.txt` | [05 — Catálogo de sons](05-assets.md#catálogo-de-sons-existente) |

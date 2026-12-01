@@ -69,6 +69,12 @@ Trocar o tiro "acerta onde a mira aponta" por um modelo de **bala com direção*
 - [x] Importar texturas próprias pelo editor (IMPORTAR lista `images/`; arrastar copia e registra no `data/textures.txt`)
 - [x] Documentação para criadores (como fazer seu mundo): [08](08-criando-mundos.md) e o `README.md`
 
+## Fase 8 — Visual dos inimigos e armas
+
+- [x] Folha de inimigo com 8 direções e quadros de morte e de corpo (linha `animacao` no `enemies.txt`; folhas antigas continuam valendo)
+- [ ] Sprites 3D pré-renderizados dos inimigos (8 direções, morte e corpo animado)
+- [ ] Pistola com o cabo visível
+
 ## Depois (backlog)
 
 Pacotes de mundo compartilháveis, modelos 3D e sons importáveis, edição in-game, multiplayer.

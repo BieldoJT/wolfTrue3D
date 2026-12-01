@@ -71,11 +71,12 @@ bool readWeaponCatalog(const std::string& path, std::map<int, WeaponDef>& out, s
 
 // Inimigo de data/enemies.txt:
 // "símbolo nome textura vida velocidade dano_min dano_max cadência alcance visão precisão drop [altura largura]".
+// Animação (opcional, linha própria, antes ou depois do inimigo): "animacao nome direções morte corpo".
 struct EnemyDef
 {
 	char symbol;		// letra maiúscula usada na grade
 	std::string name;
-	int textureId;		// folha 512x64 com 8 quadros (ver docs/05-assets.md)
+	int textureId;		// folha de quadros quadrados (ver docs/05-assets.md): colunas = quadros, linhas = direções
 	int health;
 	float speed;		// células por segundo ao perseguir
 	int damageMin;
@@ -87,6 +88,10 @@ struct EnemyDef
 	char drop;			// item deixado ao morrer ('\0' = nenhum)
 	float height;		// altura em células (opcional, padrão 1 = do chão ao teto)
 	float width;		// largura relativa (opcional, padrão 1); escala sprite, área de acerto e colisão
+	// Linha "animacao" (opcional). Sem ela: folha antiga de 1 linha e 8 quadros, morto parado no quadro 7.
+	int directions;		// linhas da folha: 1 (sempre de frente) ou 8 (vistas a cada 45°)
+	int deathFrames;	// quadros de morte a partir da coluna 7 (tocam uma vez)
+	int corpseFrames;	// quadros do corpo depois da morte (em laço; 0 = fica no último da morte)
 
 	EnemyDef();
 };

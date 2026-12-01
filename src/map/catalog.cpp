@@ -201,7 +201,7 @@ WeaponDef::WeaponDef()
 EnemyDef::EnemyDef()
 	: symbol('\0'), textureId(0), health(1), speed(1.0f), damageMin(0), damageMax(0),
 	  fireRate(1.0f), range(1.0f), sight(1.0f), accuracy(0.5f), drop('\0'),
-	  height(1.0f), width(1.0f)
+	  height(1.0f), width(1.0f), directions(1), deathFrames(1), corpseFrames(0)
 {}
 
 namespace
@@ -414,12 +414,49 @@ bool readEnemyCatalog(const std::string& path, std::map<char, EnemyDef>& out, st
 	bool ok = true;
 	std::string line;
 	int lineNo = 0;
+	// Linhas "animacao" podem vir antes ou depois do inimigo: aplicadas no fim.
+	struct Animation
+	{
+		int line;
+		std::string name;
+		int directions;
+		int death;
+		int corpse;
+	};
+	std::vector<Animation> animations;
 	while (std::getline(file, line))
 	{
 		++lineNo;
 		trim(line);
 		if (isComment(line))
 			continue;
+
+		if (line.compare(0, 9, "animacao ") == 0)
+		{
+			std::istringstream anim(line.substr(9));
+			Animation a = {lineNo, "", 0, 0, 0};
+			std::string extra;
+			if (!(anim >> a.name >> a.directions >> a.death >> a.corpse) || (anim >> extra))
+			{
+				addMapError(messages, lineNo, "use 'animacao nome direções morte corpo' (ex.: animacao soldado 8 6 6)");
+				ok = false;
+				continue;
+			}
+			if (a.directions != 1 && a.directions != 8)
+			{
+				addMapError(messages, lineNo, "direções da animação devem ser 1 ou 8");
+				ok = false;
+				continue;
+			}
+			if (a.death < 1 || a.death > 30 || a.corpse < 0 || a.corpse > 30)
+			{
+				addMapError(messages, lineNo, "quadros de morte de 1 a 30 e quadros do corpo de 0 a 30");
+				ok = false;
+				continue;
+			}
+			animations.push_back(a);
+			continue;
+		}
 
 		std::istringstream iss(line);
 		EnemyDef enemy;
@@ -485,6 +522,31 @@ bool readEnemyCatalog(const std::string& path, std::map<char, EnemyDef>& out, st
 			continue;
 		}
 		out[enemy.symbol] = enemy;
+	}
+
+	std::set<std::string> animated;
+	for (std::size_t i = 0; i < animations.size(); ++i)
+	{
+		const Animation& a = animations[i];
+		EnemyDef* target = 0;
+		for (std::map<char, EnemyDef>::iterator it = out.begin(); it != out.end(); ++it)
+			if (it->second.name == a.name)
+				target = &it->second;
+		if (!target)
+		{
+			addMapError(messages, a.line, "animacao de inimigo que não existe: " + a.name);
+			ok = false;
+			continue;
+		}
+		if (!animated.insert(a.name).second)
+		{
+			addMapError(messages, a.line, "animacao repetida para " + a.name);
+			ok = false;
+			continue;
+		}
+		target->directions = a.directions;
+		target->deathFrames = a.death;
+		target->corpseFrames = a.corpse;
 	}
 	return ok;
 }

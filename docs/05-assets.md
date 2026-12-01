@@ -59,31 +59,46 @@ K chave 9 key 1
 
 ## Catálogo de inimigos (existente)
 
-`data/enemies.txt`: `símbolo nome textura vida velocidade dano_min dano_max cadência alcance visão precisão drop [altura largura]`.
+`data/enemies.txt`: `símbolo nome textura vida velocidade dano_min dano_max cadência alcance visão precisão drop [altura largura]`. Uma linha opcional `animacao nome direções morte corpo`, antes ou depois do inimigo, descreve a folha de sprites (abaixo).
 
 ```
 G soldado 10 30 1.6 4 9 0.8 8 10 0.6 A
 R robo 11 60 1.0 6 12 1.2 9 12 0.5 A 1 1.25
 C criatura 12 45 2.2 5 11 0.9 2 8 0.8 - 0.7 1.2
+animacao soldado 8 6 6
 ```
 
 - **símbolo**: letra da grade em mapas v0 (não pode repetir uma letra de `items.txt`). Mapas v1 citam o inimigo pelo **nome** (`enemy soldado 9 1`), único no catálogo.
 - **velocidade** em células/s (perseguindo; patrulha anda a 40%); **cadência** em ataques/s; **alcance** do ataque e **visão** em células; **precisão** de 0 a 1 (chance de acertar de perto, cai até a metade no limite do alcance).
 - **drop**: letra do item que deixa ao morrer, ou `-`.
 - **altura largura** (opcional, padrão `1 1`): tamanho do inimigo em células. Altura 1 vai do chão ao teto (o olho do jogador fica a 0,7 do chão, na altura da cabeça de um inimigo de altura 1); largura escala o sprite, a área de acerto e a colisão. Inimigos baixos (ex.: criatura 0,7) exigem mirar para baixo. Altura acima de 1 atravessa o teto (aviso), já que as salas têm 1 célula de altura.
-- **textura**: folha **512×64 com 8 quadros de 64×64**, nesta ordem:
+- **textura**: folha de **quadros quadrados** (qualquer tamanho; as do jogo têm 128×128). As **colunas** são os quadros, nesta ordem:
 
-| 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 |
-|---|---|---|---|---|---|---|---|
-| parado | andar 1 | andar 2 | andar 3 | mirar | atirar | dor | morto |
+| 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 … 7+M−1 | 7+M … |
+|---|---|---|---|---|---|---|---|---|
+| parado | andar 1 | andar 2 | andar 3 | mirar | atirar | dor | morte (M quadros) | corpo (C quadros) |
 
-O sprite ocupa a altura toda de uma célula (pés na linha de baixo do quadro). Andar alterna 1→2→3→2.
+  As **linhas** são as direções de onde o jogador vê o inimigo (com 8 direções; com 1, a folha tem só a linha de frente):
+
+| Linha | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 |
+|---|---|---|---|---|---|---|---|---|
+| Vista | de frente | 3/4 de frente, virado para a direita da tela | perfil, para a direita | 3/4 de costas, para a direita | de costas | 3/4 de costas, para a esquerda | perfil, para a esquerda | 3/4 de frente, para a esquerda |
+
+- **animacao** (opcional): `animacao nome direções morte corpo`.
+  - **direções**: `1` (sempre a mesma vista) ou `8` (o jogo escolhe a linha pelo ângulo entre para onde o inimigo olha e onde está o jogador, a cada 45°).
+  - **morte**: quantos quadros de morte (1 a 30). Tocam uma vez, a 10 por segundo.
+  - **corpo**: quantos quadros do corpo depois da morte (0 a 30). Ficam em laço a 8 por segundo (fumaça, poça, sangue); com 0, o inimigo fica no último quadro da morte.
+  - O corpo continua virado para onde o inimigo morreu, então muda de vista quando o jogador anda em volta.
+  - **Sem a linha** vale a folha antiga: 1 direção e 8 quadros (o 7 é o morto, parado). Uma folha 512×64 continua funcionando.
+  - Erros: inimigo que não existe, `animacao` repetida, direções diferentes de 1 e 8, quadros fora dos limites. Folha com menos colunas do que 7 + morte + corpo: o jogo avisa e repete o último quadro.
+
+O sprite ocupa a altura toda de uma célula (pés na linha de baixo do quadro, centro no meio). Andar alterna 1→2→3→2.
 
 ### Como criar um inimigo novo
 
-1. Copie `images/modelo_inimigo.png` (folha-guia com as 8 molduras rotuladas, a linha do chão e o centro) e desenhe os 8 quadros por cima, com fundo transparente. Salve como `images/inimigo_<nome>.png` e apague as guias.
+1. Copie `images/modelo_inimigo.png` (folha-guia com as molduras rotuladas por quadro e direção, a linha do chão e o centro) e desenhe por cima, com fundo transparente. Salve como `images/inimigo_<nome>.png` e apague as guias. Pode desenhar só a primeira linha (de frente) e usar `animacao <nome> 1 ...`.
 2. Registre a imagem em `data/textures.txt` com um id novo (ex.: `16 images/inimigo_lobisomem.png`).
-3. Acrescente uma linha em `data/enemies.txt` com uma letra livre (ex.: `W lobisomem 16 80 2.5 8 15 1.0 1.5 9 0.7 H 1 1.3`, mais largo que um soldado).
+3. Acrescente uma linha em `data/enemies.txt` com uma letra livre (ex.: `W lobisomem 16 80 2.5 8 15 1.0 1.5 9 0.7 H 1 1.3`, mais largo que um soldado) e a linha `animacao lobisomem 8 6 6` com as direções e os quadros de morte e de corpo que desenhou.
 4. Coloque no mapa pelo nome (`enemy lobisomem 5 3 dir=180`) e confira com `./mapcheck --catalog data/textures.txt --items data/items.txt --enemies data/enemies.txt --weapons data/weapons.txt maps/seu_mapa.txt`.
 
 Nada precisa ser recompilado. Comportamentos novos (voar, explodir, invocar) exigem código.
