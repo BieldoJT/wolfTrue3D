@@ -1,6 +1,7 @@
 // Inimigos: símbolo nome textura vida velocidade dano_min dano_max cadência alcance visão precisão drop [altura largura]
 // - símbolo: letra maiúscula usada na grade do mapa (exceto P, D, L, X e as letras de items.txt)
-// - textura: folha 512x64 com 8 quadros (parado, andar1-3, mirar, atirar, dor, morto); ver images/modelo_inimigo.png
+// - textura: folha de quadros quadrados; colunas = parado, andar1-3, mirar, atirar, dor, morte e corpo;
+//   linhas = direções (ver images/modelo_inimigo.png e docs/05-assets.md)
 // - velocidade: células por segundo; cadência: ataques por segundo; alcance e visão: células
 // - precisão: 0 a 1 (chance de acertar de perto); drop: letra do item que deixa ao morrer, ou -
 // - altura largura (opcional, padrão 1 1): tamanho do sprite e da área de acerto; altura 1 = do chão ao teto
@@ -8,3 +9,10 @@
 G soldado 10 30 1.6 4 9 0.8 8 10 0.6 A
 R robo 11 60 1.0 6 12 1.2 9 12 0.5 A 1 1.25
 C criatura 12 45 2.2 5 11 0.9 2 8 0.8 - 0.7 1.2
+
+// Animação: animacao nome direções(1 ou 8) quadros_de_morte quadros_do_corpo
+// Sem a linha, a folha é a antiga (1 direção, 8 quadros, morto parado no 8º).
+// As folhas do jogo vêm de modelos 3D (scripts/inimigos3d.py): 128x128, 8 direções, 6 de morte e 6 do corpo.
+animacao soldado 8 6 6
+animacao robo 8 6 6
+animacao criatura 8 6 6

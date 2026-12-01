@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Gera as texturas e sprites do jogo em pixel art (quadros de 64x64; armas em 128x128).
+"""Gera as texturas e sprites do jogo em pixel art (quadros de 64x64; armas e inimigos em 128x128).
 
-Fase 2: portas, saída e itens. Fase 3: folhas de inimigos (512x64, 8 quadros),
-armas em primeira pessoa (1536x128, 12 quadros: parada, tiro, recuo e 9 de recarga),
-item da metralhadora e o modelo de folha para quem for desenhar um inimigo novo.
+Portas, saída e itens; folhas de inimigos em 8 direções (2432x1024: 19 quadros x 8 direções, renderizados de
+modelos 3D por scripts/inimigos3d.py); armas em primeira pessoa (1536x128, 12 quadros: parada, tiro, recuo e
+9 de recarga); item da metralhadora e o modelo de folha para quem for desenhar um inimigo novo.
 
 Python puro (zlib + struct), sem dependências. Rode da raiz do projeto:
 
@@ -15,6 +15,7 @@ import math
 import os
 import random
 import struct
+import sys
 import zlib
 
 SIZE = 64
@@ -69,11 +70,13 @@ class Image:
 
     def save(self, name, alpha):
         path = os.path.normpath(os.path.join(OUT_DIR, name))
-        rows = b""
+        # bytearray + extend: concatenar bytes pixel a pixel fica quadrático nas folhas grandes (2432x1024).
+        rows = bytearray()
         for row in self.px:
-            rows += b"\x00"
-            for r, g, b, a in row:
-                rows += bytes((r, g, b, a)) if alpha else bytes((r, g, b))
+            rows.append(0)
+            for px in row:
+                rows.extend(px[:4] if alpha else px[:3])
+        rows = bytes(rows)
         color_type = 6 if alpha else 2
 
         def chunk(tag, data):
@@ -112,6 +115,18 @@ FONT3 = {
     "1": [".#.", "##.", ".#.", ".#.", "###"],
     "2": ["##.", "..#", ".#.", "#..", "###"],
     "3": ["##.", "..#", ".#.", "..#", "##."],
+    "E": ["###", "#..", "##.", "#..", "###"],
+    "C": ["###", "#..", "#..", "#..", "###"],
+    "F": ["###", "#..", "##.", "#..", "#.."],
+    "Q": ["###", "#.#", "#.#", "###", "..#"],
+    "U": ["#.#", "#.#", "#.#", "#.#", "###"],
+    "0": ["###", "#.#", "#.#", "#.#", "###"],
+    "4": ["#.#", "#.#", "###", "..#", "..#"],
+    "5": ["###", "#..", "###", "..#", "###"],
+    "6": ["###", "#..", "###", "#.#", "###"],
+    "7": ["###", "..#", ".#.", ".#.", ".#."],
+    "-": ["...", "...", "###", "...", "..."],
+    " ": ["...", "...", "...", "...", "..."],
 }
 
 
@@ -317,212 +332,54 @@ def flash(img, cx, cy, r, core, glow):
 
 
 # Quadros das folhas de inimigo (ver docs/05-assets.md).
-ENEMY_FRAMES = ["PARADO", "ANDAR1", "ANDAR2", "ANDAR3", "MIRAR", "ATIRAR", "DOR", "MORTO"]
+# Inimigos: modelos 3D renderizados em 8 direções (scripts/inimigos3d.py e scripts/sprites3d.py).
+ENEMY_SHEETS = (("soldado", "inimigo_soldado.png"), ("robo", "inimigo_robo.png"), ("criatura", "inimigo_criatura.png"))
 
 
-def enemy_sheet(draw_frame, name, seed):
-    """Folha 512x64: chama draw_frame(img, ox, quadro) para cada um dos 8 quadros."""
-    img = Image(width=64 * len(ENEMY_FRAMES), height=SIZE)
-    rng = random.Random(seed)
-    for f in range(len(ENEMY_FRAMES)):
-        ox = f * 64
-        draw_frame(img, ox, f, rng)
-        outline(img, ox + 1, 1, ox + 62, 62, (20, 18, 16))
-    img.save(name, alpha=True)
+def render_enemy(job):
+    """Roda num processo separado: renderiza a folha do inimigo e grava o PNG."""
+    name, filename = job
+    import inimigos3d
+    width, height, pixels = inimigos3d.sheet_pixels(name)
+    img = Image(width=width, height=height)
+    img.px = pixels
+    img.save(filename, alpha=True)
+    return filename
 
 
-def soldier_frame(img, ox, f, rng):
-    """Soldado genérico: capacete e farda verde-oliva, fuzil. Desenho original do projeto."""
-    skin = (214, 168, 128)
-    uniform = (88, 104, 58)
-    dark = (58, 70, 38)
-    helmet = (70, 84, 48)
-    boot = (45, 35, 28)
-    gun = (50, 50, 54)
-    if f == 7:  # morto: deitado no chão
-        img.rect(ox + 14, 55, ox + 46, 61, uniform)
-        img.rect(ox + 14, 59, ox + 46, 61, dark)
-        img.rect(ox + 47, 56, ox + 52, 61, boot)
-        img.circle(ox + 11, 57, 4, skin)
-        img.rect(ox + 5, 52, ox + 12, 56, helmet)
-        line(img, ox + 18, 51, ox + 40, 53, gun, 2)
-        return
-    bob = 1 if f in (1, 3) else 0
-    shift = -2 if f == 6 else 0
-    x = ox + shift
-    top = 9 + bob
-    # pernas
-    left_lift = 3 if f == 1 else 0
-    right_lift = 3 if f == 3 else 0
-    img.rect(x + 26, 44 + bob, x + 30, 58 - left_lift, dark)
-    img.rect(x + 34, 44 + bob, x + 38, 58 - right_lift, dark)
-    img.rect(x + 25, 58 - left_lift, x + 31, 62 - left_lift, boot)
-    img.rect(x + 33, 58 - right_lift, x + 39, 62 - right_lift, boot)
-    # tronco
-    img.rect(x + 23, 26 + bob, x + 41, 44 + bob, uniform)
-    img.rect(x + 31, 27 + bob, x + 32, 41 + bob, dark)
-    img.rect(x + 23, 41 + bob, x + 41, 42 + bob, (92, 64, 36))
-    img.rect(x + 25, 30 + bob, x + 29, 33 + bob, dark)
-    img.rect(x + 35, 30 + bob, x + 39, 33 + bob, dark)
-    # cabeça
-    img.rect(x + 28, top + 6, x + 36, top + 16, skin)
-    img.rect(x + 26, top, x + 38, top + 6, helmet)
-    img.rect(x + 25, top + 5, x + 39, top + 6, dark)
-    eye = (25, 25, 25)
-    if f == 6:
-        line(img, x + 29, top + 10, x + 31, top + 10, eye)
-        line(img, x + 33, top + 10, x + 35, top + 10, eye)
-        img.rect(x + 31, top + 13, x + 33, top + 15, (120, 40, 40))
-    else:
-        img.set(x + 30, top + 10, eye)
-        img.set(x + 34, top + 10, eye)
-        img.rect(x + 31, top + 14, x + 33, top + 14, (150, 100, 80))
-    # braços e arma
-    if f in (4, 5):
-        img.rect(x + 20, 28 + bob, x + 24, 36 + bob, uniform)
-        img.rect(x + 40, 28 + bob, x + 44, 36 + bob, uniform)
-        img.rect(x + 24, 34, x + 40, 37, uniform)
-        img.rect(x + 28, 29, x + 36, 37, gun)
-        img.circle(x + 32, 33, 2, (15, 15, 18))
-        img.rect(x + 26, 35, x + 29, 38, skin)
-        img.rect(x + 35, 35, x + 38, 38, skin)
-        if f == 5:
-            flash(img, x + 32, 33, 8, (255, 255, 220), (255, 200, 60))
-    else:
-        img.rect(x + 19, 27 + bob, x + 23, 40 + bob, uniform)
-        img.rect(x + 41, 27 + bob, x + 45, 40 + bob, uniform)
-        img.rect(x + 19, 40 + bob, x + 23, 42 + bob, skin)
-        img.rect(x + 41, 40 + bob, x + 45, 42 + bob, skin)
-        line(img, x + 17, 44 + bob, x + 46, 30 + bob, gun, 2)
-        line(img, x + 44, 30 + bob, x + 48, 28 + bob, (80, 60, 40), 2)
-    if f == 6:  # faíscas de impacto
-        for (sx, sy) in ((x + 30, 31), (x + 36, 28), (x + 27, 36)):
-            img.set(sx, sy, (255, 240, 180))
-            img.set(sx + 1, sy, (255, 200, 80))
-
-
-def robot_frame(img, ox, f, rng):
-    """Robô sentinela: corpo de metal azulado, visor vermelho, braços-canhão."""
-    metal = (120, 132, 150)
-    dark = (70, 78, 92)
-    light = (175, 185, 200)
-    visor = (230, 40, 40)
-    if f == 7:  # destruído: carcaça caída, cabeça solta e fumaça
-        img.rect(ox + 12, 50, ox + 44, 61, dark)
-        img.rect(ox + 14, 50, ox + 42, 53, metal)
-        img.rect(ox + 46, 54, ox + 56, 61, metal)
-        img.rect(ox + 48, 57, ox + 54, 58, (60, 20, 20))
-        for i in range(6):
-            img.circle(ox + 28 + rng.randint(-4, 4), 44 - i * 4, 2 + i % 2, (110, 110, 110, 255))
-        return
-    bob = 1 if f in (1, 3) else 0
-    shift = -2 if f == 6 else 0
-    x = ox + shift
-    # pernas-pistão
-    lift_l = 2 if f == 1 else 0
-    lift_r = 2 if f == 3 else 0
-    img.rect(x + 24, 46, x + 29, 58 - lift_l, dark)
-    img.rect(x + 35, 46, x + 40, 58 - lift_r, dark)
-    img.rect(x + 21, 58 - lift_l, x + 31, 62 - lift_l, metal)
-    img.rect(x + 33, 58 - lift_r, x + 43, 62 - lift_r, metal)
-    # corpo
-    img.rect(x + 18, 22 + bob, x + 46, 46 + bob, metal)
-    img.frame(x + 18, 22 + bob, x + 46, 46 + bob, light, dark)
-    img.rect(x + 26, 30 + bob, x + 38, 38 + bob, dark)
-    img.circle(x + 32, 34 + bob, 3, (90, 200, 255) if f != 6 else (255, 210, 80))
-    for rx in (x + 21, x + 43):
-        img.set(rx, 25 + bob, light)
-        img.set(rx, 43 + bob, light)
-    # cabeça, visor e antena
-    img.rect(x + 24, 8 + bob, x + 40, 21 + bob, metal)
-    img.frame(x + 24, 8 + bob, x + 40, 21 + bob, light, dark)
-    img.rect(x + 26, 13 + bob, x + 38, 16 + bob, (40, 10, 10))
-    vcolor = visor if f not in (4, 5) else (255, 90, 90)
-    if f == 6:
-        vcolor = (255, 220, 80)
-    img.rect(x + 27, 14 + bob, x + 37, 15 + bob, vcolor)
-    img.rect(x + 32, 3 + bob, x + 32, 8 + bob, dark)
-    img.set(x + 32, 2 + bob, visor)
-    # braços-canhão
-    if f in (4, 5):
-        for cx in (x + 14, x + 50):
-            img.rect(cx - 4, 28, cx + 4, 38, dark)
-            img.circle(cx, 33, 3, metal)
-            img.circle(cx, 33, 1, (20, 20, 25))
-        if f == 5:
-            flash(img, x + 14, 33, 6, (230, 255, 255), (80, 220, 255))
-            flash(img, x + 50, 33, 6, (230, 255, 255), (80, 220, 255))
-    else:
-        img.rect(x + 11, 24 + bob, x + 17, 42 + bob, dark)
-        img.rect(x + 47, 24 + bob, x + 53, 42 + bob, dark)
-        img.rect(x + 12, 40 + bob, x + 16, 44 + bob, metal)
-        img.rect(x + 48, 40 + bob, x + 52, 44 + bob, metal)
-    if f == 6:
-        for (sx, sy) in ((x + 22, 26), (x + 44, 30), (x + 30, 20)):
-            img.set(sx, sy, (255, 255, 200))
-            img.set(sx - 1, sy + 1, (255, 200, 60))
-
-
-def creature_frame(img, ox, f, rng):
-    """Criatura gosmenta verde com olhos grandes e boca cheia de dentes."""
-    body = (90, 190, 80)
-    dark = (50, 120, 45)
-    light = (170, 235, 140)
-    if f == 7:  # morta: poça
-        ellipse(img, ox + 32, 59, 26, 4, dark)
-        ellipse(img, ox + 32, 58, 22, 3, body)
-        img.circle(ox + 24, 55, 2, (240, 240, 240))
-        img.circle(ox + 38, 56, 2, (240, 240, 240))
-        line(img, ox + 23, 54, ox + 25, 56, (20, 20, 20))
-        line(img, ox + 37, 55, ox + 39, 57, (20, 20, 20))
-        return
-    squash = {0: (20, 16), 1: (22, 14), 2: (19, 17), 3: (21, 15), 4: (19, 18), 5: (18, 19), 6: (24, 12)}[f]
-    rx, ry = squash
-    cy = 63 - ry
-    ellipse(img, ox + 32, cy, rx, ry, dark)
-    ellipse(img, ox + 32, cy - 1, rx - 2, ry - 2, body)
-    ellipse(img, ox + 25, cy - ry // 2, 4, 2, light)
-    # olhos
-    ey = cy - ry // 3
-    for ex in (ox + 25, ox + 39):
-        img.circle(ex, ey, 4, (245, 245, 235))
-        if f == 6:
-            line(img, ex - 2, ey - 2, ex + 2, ey + 2, (20, 20, 20))
-            line(img, ex - 2, ey + 2, ex + 2, ey - 2, (20, 20, 20))
-        else:
-            img.circle(ex + (1 if f in (4, 5) else 0), ey + 1, 2, (25, 15, 30))
-    # boca
-    my = cy + ry // 3
-    if f in (4, 5):
-        ellipse(img, ox + 32, my, 9, 5, (60, 10, 20))
-        for tx in range(ox + 25, ox + 40, 3):
-            img.set(tx, my - 4, (250, 250, 240))
-            img.set(tx + 1, my - 4, (250, 250, 240))
-            img.set(tx, my + 4, (250, 250, 240))
-        if f == 5:  # cuspe ácido vindo na direção do jogador
-            img.circle(ox + 32, my - 1, 5, (190, 255, 60))
-            img.circle(ox + 32, my - 1, 2, (250, 255, 200))
-    else:
-        line(img, ox + 26, my, ox + 38, my, (40, 70, 35))
-        img.set(ox + 28, my + 1, (250, 250, 240))
-        img.set(ox + 36, my + 1, (250, 250, 240))
-    # gotas
-    if f in (1, 3):
-        img.set(ox + 32 - rx, 62, light)
-        img.set(ox + 32 + rx, 62, light)
+def make_enemies():
+    """As três folhas em paralelo (cada uma leva alguns segundos)."""
+    import multiprocessing
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    try:
+        with multiprocessing.Pool(len(ENEMY_SHEETS)) as pool:
+            pool.map(render_enemy, ENEMY_SHEETS)
+    except (OSError, ImportError):
+        for job in ENEMY_SHEETS:	# sem multiprocessing (ex.: sem /dev/shm): uma de cada vez
+            render_enemy(job)
 
 
 def make_enemy_template():
-    """Folha-guia 512x64 para desenhar um inimigo novo: molduras, nomes dos quadros e linha do chão."""
-    img = Image(width=64 * len(ENEMY_FRAMES), height=SIZE)
-    for f, label in enumerate(ENEMY_FRAMES):
-        ox = f * 64
-        img.frame(ox, 0, ox + 63, 63, (255, 0, 255), (255, 0, 255))
-        text3(img, label, ox + 2, 2, (255, 0, 255))
-        for y in range(8, 63, 2):
-            img.set(ox + 32, y, (255, 0, 255, 120))
-        for x in range(ox + 1, ox + 63, 2):
-            img.set(x, 62, (0, 200, 255, 160))
+    """Folha-guia para desenhar um inimigo novo: 19 colunas (quadros) x 8 linhas (direções) de 128x128,
+    com o nome de cada quadro e de cada direção, a linha do chão e o centro."""
+    import inimigos3d
+    size = inimigos3d.FRAME
+    labels = ["PARADO", "ANDAR1", "ANDAR2", "ANDAR3", "MIRAR", "ATIRAR", "DOR"]
+    labels += ["MORTE%d" % (k + 1) for k in range(inimigos3d.DEATH)]
+    labels += ["CORPO%d" % (k + 1) for k in range(inimigos3d.CORPSE)]
+    rows = ["0 FRENTE", "1 FRENTE-DIR", "2 DIREITA", "3 COSTAS-DIR", "4 COSTAS", "5 COSTAS-ESQ", "6 ESQUERDA",
+            "7 FRENTE-ESQ"]
+    img = Image(width=size * len(labels), height=size * len(rows))
+    for r, row_label in enumerate(rows):
+        for f, label in enumerate(labels):
+            ox, oy = f * size, r * size
+            img.frame(ox, oy, ox + size - 1, oy + size - 1, (255, 0, 255), (255, 0, 255))
+            text3(img, label, ox + 3, oy + 3, (255, 0, 255))
+            text3(img, row_label, ox + 3, oy + 10, (0, 200, 255))
+            for y in range(oy + 18, oy + size - 1, 2):
+                img.set(ox + size // 2, y, (255, 0, 255, 120))
+            for x in range(ox + 1, ox + size - 1, 2):
+                img.set(x, oy + size - 2, (0, 200, 255, 160))
     img.save("modelo_inimigo.png", alpha=True)
 
 
@@ -617,6 +474,14 @@ class Gun:
     def poly(self, pts, color, dx=0.0, dy=0.0):
         self.sketch.poly([self.at((p[0] + dx, p[1] + dy)) for p in pts], color)
 
+    def bar(self, p0, p1, width, color):
+        """Segmento grosso de p0 a p1 (no espaço da arma), para guarda-mato e dedos."""
+        dx, dy = p1[0] - p0[0], p1[1] - p0[1]
+        length = math.hypot(dx, dy) or 1.0
+        nx, ny = -dy / length * width * 0.5, dx / length * width * 0.5
+        self.poly([(p0[0] + nx, p0[1] + ny), (p1[0] + nx, p1[1] + ny), (p1[0] - nx, p1[1] - ny),
+                   (p0[0] - nx, p0[1] - ny)], color)
+
 
 def pivot_for(muzzle_local, angle, scale):
     """Ponto da mão que deixa a ponta do cano da pose parada em WEAPON_MUZZLE."""
@@ -656,8 +521,60 @@ PISTOL_SCALE = (1.35, 0.7)
 
 
 def pistol_mag(gun, off, color_body=(30, 31, 36)):
-    gun.poly([(-5, 40), (13, 38), (17, 62), (-1, 64)], color_body, 0, off)
-    gun.poly([(-3, 60), (17, 58), (18, 64), (-2, 66)], (95, 98, 108), 0, off)
+    gun.poly([(-3, 40), (15, 37), (21, 60), (3, 64)], color_body, 0, off)
+    gun.poly([(1, 58), (22, 54), (24, 61), (2, 66)], (95, 98, 108), 0, off)
+
+
+GRIP = (52, 55, 62)
+GRIP_LIGHT = (78, 81, 92)
+GRIP_DOT = (32, 33, 38)
+FRAME_DARK = (26, 27, 31)
+
+
+def pistol_grip(gun, mag_in):
+    """Cabo à mostra: polímero com painel quadriculado, dorso claro, cauda de castor e a base do pente."""
+    gun.poly([(-12, 1), (13, 1), (15, 10), (-9, 10)], FRAME_DARK)		# armação sob o ferrolho
+    gun.poly([(-9, 6), (13, 6), (24, 50), (3, 55)], GRIP)
+    gun.poly([(-9, 6), (-4, 6), (7, 53), (3, 55)], GRIP_LIGHT)		# dorso (costas do cabo)
+    gun.poly([(-14, 1), (-6, 1), (-5, 9), (-13, 7)], GRIP_LIGHT)		# cauda de castor
+    for gy in range(13, 49, 4):	# quadriculado do painel
+        for k in range(3):
+            x = 1.5 + k * 4.2 + (gy - 6) * 0.24
+            gun.poly([(x, gy), (x + 2, gy), (x + 2, gy + 2), (x, gy + 2)], GRIP_DOT)
+    if mag_in:
+        gun.poly([(3, 52), (24, 48), (26, 55), (4, 59)], (95, 98, 108))	# base do pente
+        gun.poly([(4, 57), (26, 53), (26, 55), (4, 59)], (60, 62, 70))
+
+
+def pistol_guard(gun):
+    """Guarda-mato e gatilho. Vista de trás e de cima, a parte de baixo da arma aparece logo abaixo e à direita
+    do ferrolho, por cima do alto do cabo (do lado direito, que é o que se vê)."""
+    gun.bar((12, 3), (22, 5), 2.6, FRAME_DARK)
+    gun.bar((22, 5), (24, 13), 2.6, FRAME_DARK)
+    gun.bar((24, 13), (16, 16), 2.6, FRAME_DARK)
+    gun.bar((16, 7), (18, 12), 2.0, (78, 80, 90))			# gatilho
+
+
+def pistol_hand(gun):
+    """Mão direita segurando o cabo por baixo: polegar pela esquerda, indicador no gatilho e três dedos
+    dobrados na frente do cabo, deixando o alto do cabo, o guarda-mato e a base do pente à mostra."""
+    gun.poly([(-10, 31), (10, 28), (27, 38), (30, 52), (12, 61), (-6, 55)], SKIN)	# costas da mão
+    gun.poly([(-10, 31), (10, 28), (11, 32), (-9, 35)], SKIN_DARK)			# dobra entre polegar e indicador
+    gun.poly([(-6, 55), (12, 61), (13, 64), (-5, 59)], SKIN_DARK)
+    # polegar ao longo do lado esquerdo da armação
+    gun.poly([(-14, 33), (-8, 30), (-11, 2), (-16, 4)], SKIN)
+    gun.poly([(-14, 33), (-12, 32), (-14, 3), (-16, 4)], SKIN_DARK)
+    gun.poly([(-15.5, 6), (-11.5, 5), (-11, 2), (-15, 3)], (232, 196, 170))		# unha
+    # indicador: sai da mão, sobe pela frente do cabo e entra no guarda-mato até o gatilho
+    gun.bar((14, 30), (21, 19), 5.2, SKIN)
+    gun.bar((21, 19), (18.5, 11), 4.4, SKIN)
+    gun.bar((21.5, 20), (20.8, 17.5), 4.4, SKIN_DARK)					# junta
+    # três dedos dobrados na frente do cabo (nós e dobras)
+    for y in (36, 44, 52):
+        x = 26 + (y - 36) * 0.24
+        gun.poly([(x - 6, y - 3.4), (x + 4, y - 3.8), (x + 5.5, y + 3.2), (x - 5, y + 3.6)], SKIN2)
+        gun.poly([(x + 2.5, y - 3.7), (x + 4, y - 3.8), (x + 5.5, y + 3.2), (x + 4, y + 3.3)], SKIN_DARK)
+        gun.poly([(x - 6, y + 2.3), (x + 5, y + 2), (x + 5.5, y + 3.2), (x - 5, y + 3.6)], SKIN_DARK)
 
 
 def draw_pistol(sketch, pose):
@@ -669,13 +586,9 @@ def draw_pistol(sketch, pose):
     mag = pose.get("mag")
     if mag is not None:
         pistol_mag(gun, mag)
-    grip = (38, 40, 46)
-    gun.poly([(-10, 0), (12, 0), (12, 7), (-10, 7)], (26, 27, 31))
-    gun.poly([(-9, 4), (12, 4), (20, 40), (-1, 44)], grip)
-    # mão em volta do cabo
-    gun.poly([(-14, 8), (14, 6), (26, 30), (30, 52), (4, 60), (-10, 34)], SKIN)
-    gun.poly([(16, 14), (26, 30), (24, 34), (14, 18)], SKIN_DARK)
-    gun.poly([(-12, 30), (4, 56), (2, 58), (-13, 34)], SKIN_DARK)
+    pistol_grip(gun, mag is None and pose.get("held") is None)
+    pistol_guard(gun)
+    pistol_hand(gun)
     # ferrolho: face de cima clara, lateral direita mais escura, serrilhado atrás
     top = [(-13, 0), (3, 0), (1, -62), (-6, -62)]
     side = [(3, 0), (13, 0), (6, -62), (1, -62)]
@@ -691,14 +604,6 @@ def draw_pistol(sketch, pose):
     gun.poly([(-11, -1), (-7, -1), (-7, -7), (-11, -7)], (30, 30, 34), 0, slide)
     gun.poly([(-3, -1), (1, -1), (1, -7), (-3, -7)], (30, 30, 34), 0, slide)
     gun.poly([(-4, -57), (0, -57), (0, -66), (-4, -66)], (30, 30, 34), 0, slide)
-    # polegar pelo lado esquerdo e indicador esticado na lateral
-    gun.poly([(-17, 6), (-11, 6), (-10, -18), (-15, -16)], SKIN)
-    gun.poly([(-17, 6), (-15, 6), (-14, -16), (-15, -16)], SKIN_DARK)
-    gun.poly([(-14, -12), (-11, -12), (-10.5, -17), (-14.5, -15.5)], (232, 196, 170))
-    gun.poly([(11, 6), (16, 6), (13, -20), (9, -20)], SKIN2)
-    for y in (12, 22, 32):	# dobras dos dedos
-        gun.poly([(7 + y * 0.35, y), (12 + y * 0.35, y - 1), (12.5 + y * 0.35, y + 0.6), (7.5 + y * 0.35, y + 1.6)],
-                 SKIN_DARK)
     held = pose.get("held")
     if held is not None:
         pistol_mag(gun, held)
@@ -845,9 +750,7 @@ def main():
     make_ammo()
     make_health()
     make_key()
-    enemy_sheet(soldier_frame, "inimigo_soldado.png", 10)
-    enemy_sheet(robot_frame, "inimigo_robo.png", 11)
-    enemy_sheet(creature_frame, "inimigo_criatura.png", 12)
+    make_enemies()
     make_enemy_template()
     weapon_sheet(draw_pistol, PISTOL_POSES, "arma_pistola.png")
     weapon_sheet(draw_smg, SMG_POSES, "arma_metralhadora.png")

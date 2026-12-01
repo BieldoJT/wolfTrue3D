@@ -130,13 +130,20 @@ EDITOR_TEST_SRC = $(SRC_DIR)/editor/editor_document.cpp $(SRC_DIR)/editor/editor
 $(EDITOR_TEST): tests/editor_test.cpp $(EDITOR_TEST_SRC) include/editor/editor_document.hpp include/editor/editor_files.hpp $(MAP_SRC)
 	$(COMPILER) $(CXXFLAGS) -Wall -Wextra -Iinclude tests/editor_test.cpp $(EDITOR_TEST_SRC) $(MAP_SRC) -o $(EDITOR_TEST)
 
-test: $(MAPCHECK) $(BALLISTICS_TEST) $(EDITOR_TEST)
+# Testes da escolha de direção dos sprites (8 vistas), sem SDL/OpenGL.
+SPRITE_TEST = tests/sprite_test
+
+$(SPRITE_TEST): tests/sprite_test.cpp include/game/sprite_direction.hpp
+	$(COMPILER) $(CXXFLAGS) -Wall -Wextra -Iinclude tests/sprite_test.cpp -o $(SPRITE_TEST)
+
+test: $(MAPCHECK) $(BALLISTICS_TEST) $(EDITOR_TEST) $(SPRITE_TEST)
 	./$(BALLISTICS_TEST)
 	./$(EDITOR_TEST)
+	./$(SPRITE_TEST)
 	bash scripts/test-maps.sh
 
 clean:
-	rm -rf $(NAME) $(WIN_EXE) $(EDITOR) $(EDITOR).exe SDL2.dll $(MAPCHECK) $(BALLISTICS_TEST) $(EDITOR_TEST)
+	rm -rf $(NAME) $(WIN_EXE) $(EDITOR) $(EDITOR).exe SDL2.dll $(MAPCHECK) $(BALLISTICS_TEST) $(EDITOR_TEST) $(SPRITE_TEST)
 	@clear >/dev/null 2>&1 || true
 	@echo "🗑️ executable removed."
 

@@ -38,7 +38,8 @@ class EditorApp
 			char cell;
 			MapObject object;
 			int textureId;	// miniatura (0 = sem textura: usa a cor e o símbolo)
-			int frames;		// quadros da folha da miniatura
+			int frames;		// quadros da folha da miniatura (0 = quadrados, contados pela textura)
+			int rows;		// linhas (direções) da folha da miniatura
 		};
 
 		struct Layout

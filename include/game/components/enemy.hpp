@@ -16,7 +16,8 @@ struct Enemy
 		Dead		// cadáver
 	};
 
-	// Quadros da folha de sprites (512x64, 8 quadros de 64x64).
+	// Colunas da folha de sprites (ver docs/05-assets.md). Depois de FrameDead vêm os outros quadros de morte
+	// (EnemyDef::deathFrames) e os do corpo em laço (EnemyDef::corpseFrames).
 	enum Frame
 	{
 		FrameIdle,
@@ -26,9 +27,12 @@ struct Enemy
 		FrameAim,
 		FrameShoot,
 		FramePain,
-		FrameDead,
+		FrameDead,		// primeiro quadro da morte
 		FrameCount
 	};
+
+	static const float DEATH_FPS;	// quadros de morte por segundo (tocam uma vez)
+	static const float CORPSE_FPS;	// quadros do corpo por segundo (em laço)
 
 	EnemyDef def;
 	State state;

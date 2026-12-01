@@ -55,9 +55,11 @@ class EditorUi
 		bool rightClicked(const UiRect& area) const;
 		// Botão com texto centralizado; "active" pinta como selecionado. Devolve true no clique.
 		bool button(const UiRect& area, const std::string& label, bool active = false, bool enabled = true);
-		// Quadro "frame" de uma folha com "frames" quadros lado a lado, esticado em "area".
-		void texture(int textureId, int frame, int frames, const UiRect& area);
-		void texture(const Texture* texture, int frame, int frames, const UiRect& area);	// imagem fora do catálogo
+		// Quadro "frame" de uma folha com "frames" quadros lado a lado (e "rows" linhas; usa a linha "row"),
+		// esticado em "area". frames = 0: quadros quadrados, contados pelo tamanho da textura.
+		void texture(int textureId, int frame, int frames, const UiRect& area, int row = 0, int rows = 1);
+		void texture(const Texture* texture, int frame, int frames, const UiRect& area,
+			int row = 0, int rows = 1);	// imagem fora do catálogo
 
 		int width() const;
 		int height() const;

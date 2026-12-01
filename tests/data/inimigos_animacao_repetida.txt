@@ -1,0 +1,4 @@
+// Animação repetida: erro
+animacao soldado 8 6 6
+G soldado 10 30 1.6 4 9 0.8 8 10 0.6 A
+animacao soldado 1 1 0

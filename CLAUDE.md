@@ -28,7 +28,7 @@ make win    # gera wolf.exe + wolf-editor.exe + SDL2.dll para rodar no Windows
 make mapcheck  # validador de mapas sem SDL/GL: ./mapcheck --catalog data/textures.txt --items data/items.txt --enemies data/enemies.txt --weapons data/weapons.txt [--sounds data/sounds.txt] maps/*.txt
 make test   # testes da balística e do editor (tests/*_test.cpp), o mapcheck nos casos de tests/maps/, nos mapas de maps/ e nos catálogos de tests/data/ (armas, inimigos, sons), e a migração v0 -> v1
 ./mapcheck --catalog data/textures.txt --items data/items.txt --enemies data/enemies.txt --weapons data/weapons.txt --migrar mapa.txt  # regrava em formato v1
-python3 scripts/gerar-assets.py  # recria os PNGs gerados (portas, saída, itens, inimigos, armas) em images/
+python3 scripts/gerar-assets.py  # recria os PNGs gerados (portas, saída, itens, armas e os inimigos 3D de scripts/inimigos3d.py) em images/
 python3 scripts/gerar-sons.py    # recria os WAVs gerados em sounds/ (ligados aos eventos em data/sounds.txt)
 ```
 

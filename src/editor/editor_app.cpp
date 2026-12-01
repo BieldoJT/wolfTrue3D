@@ -138,6 +138,7 @@ void EditorApp::buildPalette()
 		entry.cell = cells[i];
 		entry.textureId = 0;
 		entry.frames = 1;
+		entry.rows = 1;
 		this->palette.push_back(entry);
 	}
 	struct Fixed { const char* label; MapObject::Kind kind; bool locked; };
@@ -154,6 +155,7 @@ void EditorApp::buildPalette()
 		entry.object.locked = fixed[i].locked;
 		entry.textureId = 0;
 		entry.frames = 1;
+		entry.rows = 1;
 		this->palette.push_back(entry);
 	}
 	for (std::map<char, EnemyDef>::const_iterator it = this->enemies.begin(); it != this->enemies.end(); ++it)
@@ -165,7 +167,8 @@ void EditorApp::buildPalette()
 		entry.object = MapObject(MapObject::Enemy, 0, 0, 0);
 		entry.object.name = it->second.name;
 		entry.textureId = it->second.textureId;
-		entry.frames = 8;
+		entry.frames = 0;	// inimigo: quadro "parado, de frente" de uma folha de quadros quadrados
+		entry.rows = it->second.directions;
 		this->palette.push_back(entry);
 	}
 	for (std::map<char, ItemDef>::const_iterator it = this->items.begin(); it != this->items.end(); ++it)
@@ -178,6 +181,7 @@ void EditorApp::buildPalette()
 		entry.object.name = it->second.name;
 		entry.textureId = it->second.textureId;
 		entry.frames = 1;
+		entry.rows = 1;
 		this->palette.push_back(entry);
 	}
 }
@@ -1086,7 +1090,7 @@ void EditorApp::drawCellContent(const UiRect& cell, char structure, const MapObj
 		{
 			const EnemyDef* enemy = findEnemyByName(this->enemies, object->name);
 			if (enemy)
-				this->ui.texture(enemy->textureId, 0, 8, cell);
+				this->ui.texture(enemy->textureId, 0, 0, cell, 0, enemy->directions);
 			else
 				this->ui.fill(cell.inset(size / 4), UiColors::ERROR);
 			break;

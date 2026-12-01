@@ -37,7 +37,8 @@ namespace
 		r.mesh = &scene.quadMesh();
 		r.textureId = def.textureId;
 		r.billboard = true;
-		r.frameCount = Enemy::FrameCount;
+		r.frameCount = 0;	// quadros contados pela textura (folha antiga de 8 ou nova com morte e corpo)
+		r.rows = def.directions;
 		Collider& c = scene.colliders.add(id);
 		c.radius = Combat::ENEMY_RADIUS * def.width;
 		scene.healths.add(id, Health(def.health));
