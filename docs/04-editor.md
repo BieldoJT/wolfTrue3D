@@ -88,7 +88,11 @@ Uma textura própria entra no catálogo sem editar arquivos à mão:
 
 **TESTAR** (F5) só roda sem erros de validação. Nesse caso, o editor:
 - grava uma cópia em `<pasta do mapa>/.editor-teste.txt`, sem tocar no arquivo do mapa, e o `next` relativo continua valendo;
-- abre o jogo em segundo plano nesse mapa: `./wolf` no Linux, `wolf.exe` no Windows, procurados na pasta atual.
+- abre o jogo em segundo plano nesse mapa: `wolf` no Linux, `wolf.exe` no Windows.
+  - O jogo é procurado **na pasta do próprio editor** e, se não estiver lá, na pasta atual. Deixe os dois executáveis juntos.
+  - O jogo herda a pasta atual do editor, de onde lê `data/` e o mapa.
+  - No Windows, o editor abre o jogo direto (`CreateProcess`), sem passar pelo `cmd.exe`. Por isso funciona também rodando da pasta do WSL (`\\wsl.localhost\...`), que o `cmd` não aceita como pasta atual.
+  - Sem o jogo, a barra avisa "NAO ACHEI WOLF.EXE NA PASTA DO EDITOR".
 
 O arquivo de teste está no `.gitignore`.
 
@@ -103,7 +107,7 @@ O arquivo de teste está no `.gitignore`.
 | `editor_document` | Edição sobre `MapData` (célula, objeto, retângulo, balde, tamanho, girar) e desfazer/refazer por fotos. Sem SDL; testado por `tests/editor_test.cpp` no `make test` |
 | `editor_input` | Mouse (três botões e roda), teclas com Ctrl e Shift, texto digitado (`SDL_TEXTINPUT`) e arquivos soltos na janela (`SDL_DROPFILE`) |
 | `editor_ui` | Widgets de modo imediato (botão, texto, recorte, miniatura de textura com o shader do jogo) |
-| `editor_files` | Valida o nome do "salvar como", monta e roda o comando do jogo, e a parte de importar sem SDL (listar imagens, próximo id, acrescentar no catálogo, copiar com nome limpo; testada no `make test`). Listar os mapas fica em `map/map_files`, compartilhado com o menu de mapas do jogo |
+| `editor_files` | Valida o nome do "salvar como", acha o jogo ao lado do editor e o abre (`findGame`, `launchGame`), e a parte de importar sem SDL (listar imagens, próximo id, acrescentar no catálogo, copiar com nome limpo; testada no `make test`). Listar os mapas fica em `map/map_files`, compartilhado com o menu de mapas do jogo |
 
 A validação roda sobre o texto que seria gravado (`writeMap` → `parseMap` → `validateMap`). Assim as linhas das mensagens batem com o arquivo e com os objetos destacados.
 

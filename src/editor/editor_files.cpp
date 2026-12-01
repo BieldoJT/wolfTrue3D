@@ -3,6 +3,9 @@
 #include "map/map_files.hpp"
 
 #include <dirent.h>
+#ifdef _WIN32
+# include <windows.h>
+#endif
 
 #include <algorithm>
 #include <cstdlib>
@@ -47,23 +50,93 @@ namespace EditorFiles
 		return true;
 	}
 
-	std::string gameCommand(const std::string& mapPath)
+	const char* gameFileName()
 	{
 #ifdef _WIN32
-		return "start \"\" wolf.exe \"" + mapPath + "\"";
+		return "wolf.exe";
 #else
-		return "./wolf '" + mapPath + "' &";
+		return "wolf";
 #endif
 	}
 
-	bool launch(const std::string& command)
+	std::string findGame(const std::string& baseDir)
 	{
+		if (!baseDir.empty())
+		{
+			std::string dir = baseDir;
+			char last = dir[dir.size() - 1];
+			if (last != '/' && last != '\\')
+				dir += "/";
+			std::string beside = dir + gameFileName();
+			if (MapFiles::exists(beside))
+				return beside;
+		}
+		std::string here = std::string("./") + gameFileName();
+		if (MapFiles::exists(here))
+			return here;
+		return "";
+	}
+
+#ifdef _WIN32
+	namespace
+	{
+		std::wstring wide(const std::string& text)
+		{
+			if (text.empty())
+				return std::wstring();
+			int size = MultiByteToWideChar(CP_UTF8, 0, text.c_str(), -1, 0, 0);
+			if (size <= 0)
+				return std::wstring();
+			std::wstring out(static_cast<std::size_t>(size), L'\0');
+			MultiByteToWideChar(CP_UTF8, 0, text.c_str(), -1, &out[0], size);
+			out.resize(static_cast<std::size_t>(size - 1));
+			return out;
+		}
+	}
+#endif
+
+	bool launchGame(const std::string& gamePath, const std::string& mapPath, std::string& error)
+	{
+		error.clear();
+		if (gamePath.find('"') != std::string::npos || mapPath.find('"') != std::string::npos
+			|| gamePath.find('\'') != std::string::npos || mapPath.find('\'') != std::string::npos)
+		{
+			error = "CAMINHO COM ASPAS";
+			return false;
+		}
 		if (std::getenv("WOLF_EDITOR_DRYRUN"))
 		{
-			std::cout << "[testar] " << command << std::endl;
+			std::cout << "[testar] " << gamePath << " " << mapPath << std::endl;
 			return true;
 		}
-		return std::system(command.c_str()) == 0;
+#ifdef _WIN32
+		// CreateProcess direto (sem cmd.exe): aceita a pasta atual em rede e não abre console extra.
+		std::wstring line = wide("\"" + gamePath + "\" \"" + mapPath + "\"");
+		std::vector<wchar_t> buffer(line.begin(), line.end());
+		buffer.push_back(L'\0');
+		STARTUPINFOW startup;
+		ZeroMemory(&startup, sizeof(startup));
+		startup.cb = sizeof(startup);
+		PROCESS_INFORMATION process;
+		ZeroMemory(&process, sizeof(process));
+		if (!CreateProcessW(0, &buffer[0], 0, 0, FALSE, 0, 0, 0, &startup, &process))
+		{
+			std::ostringstream code;
+			code << "ERRO " << GetLastError() << " DO WINDOWS";
+			error = code.str();
+			return false;
+		}
+		CloseHandle(process.hThread);
+		CloseHandle(process.hProcess);
+		return true;
+#else
+		if (std::system(("'" + gamePath + "' '" + mapPath + "' &").c_str()) != 0)
+		{
+			error = "O SHELL RECUSOU O COMANDO";
+			return false;
+		}
+		return true;
+#endif
 	}
 
 	bool isImageName(const std::string& name)
